@@ -1,0 +1,36 @@
+MoonBit IBIS (moonport/ibis)
+Copyright 2026 MoonBit IBIS Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Clean-Room Implementation & Specification Attribution
+=====================================================
+
+This library is an independent, clean-room pure MoonBit implementation of the
+ANSI/EIA-656 IBIS (I/O Buffer Information Specification, Versions 3.2, 4.2, and
+5.1) semiconductor pin behavioral modeling format and standard Signal Integrity
+algorithms:
+
+1. ANSI/EIA-656 / IBIS Open Forum Specification (v3.2, v4.2, v5.1):
+   Publicly published technical interface standard (https://ibis.org/) defining
+   `.ibs` file grammar, SI scale suffixes, VCC-relative Pullup and POWER Clamp
+   voltage reference coordinates, switching waveforms, and physical consistency
+   rules. No source code from IBISCHK or any commercial/proprietary parser has
+   been copied or derived.
+
+2. Nonlinear DC Load-Line & Bergeron Transmission-Line Lattice Analysis:
+   Standard electrical engineering algorithms based on Kirchhoff's Current Law,
+   Richard Brent's bracketed root-finding algorithm (1973), and Louis Bergeron's
+   characteristic-wave transmission-line graphical/lattice method (1949).
+
+3. Original Test Fixtures:
+   All `.ibs` models in `examples/` and `fixtures.mbt` are 100% original
+   mathematically synthesized behavioral models authored for this repository
+   under the Apache-2.0 license. No third-party IC vendor `.ibs` files are
+   redistributed.
+
+4. Offline Verification Tools:
+   `verification/verify_oracle.py` uses Python 3, NumPy, and SciPy strictly as
+   an offline verification oracle during development and CI. No Python, NumPy,
+   SciPy, or C code is linked into or distributed as part of the MoonBit
+   runtime package.
