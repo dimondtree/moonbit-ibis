@@ -1,0 +1,506 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonport/ibis"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn audit_ibis(IbisFile, config? : AuditConfig) -> IbisAuditCertificate
+
+pub fn available_fixtures() -> Array[String]
+
+pub fn builtin_fixture_text(String) -> Result[String, IbisError]
+
+pub fn decode_ibis_bytes(Bytes) -> Result[String, IbisError]
+
+pub fn diff_ibis(IbisFile, IbisFile, v_tol_v? : Double, i_tol_a? : Double, z0_ohm? : Double, td_s? : Double) -> Result[IbisDiffReport, IbisError]
+
+pub fn eval_buffer_current(IbisModel, Double, DriveState, Corner) -> Double
+
+pub fn eval_clamp_current(IbisModel, Double, Corner) -> Double
+
+pub fn eval_gnd_clamp_current(IbisModel, Double, Corner) -> Double
+
+pub fn eval_iv_table(Array[IvPoint], Double, Corner) -> Double
+
+pub fn eval_power_clamp_current(IbisModel, Double, Corner) -> Double
+
+pub fn eval_pulldown_current(IbisModel, Double, Corner) -> Double
+
+pub fn eval_pullup_current(IbisModel, Double, Corner) -> Double
+
+pub fn eval_vt_waveform(WaveformTable, Double, Corner) -> Double
+
+pub fn format_ibis(IbisFile) -> String
+
+pub fn format_ibis_double(Double) -> String
+
+pub fn format_ibis_optional(Double?) -> String
+
+pub fn ibis_scale_factor(Char) -> Double?
+
+pub fn is_reserved_pin_model(String) -> Bool
+
+pub fn load_builtin_fixture(String) -> Result[IbisFile, IbisError]
+
+pub fn model_gnd_clamp_ref(IbisModel, Corner) -> Double
+
+pub fn model_power_clamp_ref(IbisModel, Corner) -> Double
+
+pub fn model_pulldown_ref(IbisModel, Corner) -> Double
+
+pub fn model_pullup_ref(IbisModel, Corner) -> Double
+
+pub fn model_supply_voltage(IbisModel, Corner) -> Double
+
+pub fn parse_ibis(String, check_pin_refs? : Bool) -> Result[IbisFile, IbisError]
+
+pub fn parse_ibis_bytes(Bytes, check_pin_refs? : Bool) -> Result[IbisFile, IbisError]
+
+pub fn parse_ibis_number(String, UnitDimension, Int32) -> Result[Double, IbisError]
+
+pub fn parse_ibis_optional_number(String, UnitDimension, Int32) -> Result[Double?, IbisError]
+
+pub fn parse_ramp_ratio(String, Int32) -> Result[RampRate?, IbisError]
+
+pub fn render_html_report(IbisFile, String, String, audit_config? : AuditConfig, bergeron_config? : BergeronConfig, title? : String) -> Result[String, IbisError]
+
+pub fn render_si_svg(IbisFile, String, String, bergeron_config? : BergeronConfig, title? : String) -> Result[String, IbisError]
+
+pub fn simulate_bergeron(IbisModel, IbisModel, BergeronConfig) -> Result[BergeronResult, IbisError]
+
+pub fn simulate_bergeron_all_corners(IbisModel, IbisModel, Double, Double, Int32, SwitchingEdge, rx_r_term_ohm? : Double?, rx_v_term_v? : Double?, settle_band_v? : Double) -> Result[Array[BergeronResult], IbisError]
+
+pub fn solve_dc_operating_point(IbisModel, DriveState, Corner, Double, Double) -> Result[DcOperatingPoint, IbisError]
+
+pub fn solve_driver_receiver_dc(IbisModel, DriveState, IbisModel, Corner, rx_r_term_ohm? : Double?, rx_v_term_v? : Double?) -> Result[(Double, Double), IbisError]
+
+pub fn solve_waveform_dc_endpoint(IbisModel, DriveState, Corner, Double, Double, r_dut? : Double) -> Result[Double, IbisError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct AuditConfig {
+  vt_endpoint_error_pct : Double
+  vt_endpoint_abs_tol_v : Double
+  monotonicity_tol_a : Double
+  clamp_zero_tol_a : Double
+  strict_sweep_coverage : Bool
+  ramp_rel_tol : Double
+}
+pub fn AuditConfig::default() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct AuditFinding {
+  severity : AuditSeverity
+  code : String
+  model_name : String
+  corner : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum AuditSeverity {
+  Error
+  Warning
+  Info
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct BergeronBounce {
+  step_index : Int32
+  time_s : Double
+  node : String
+  v_driver_v : Double
+  v_receiver_v : Double
+  i_line_a : Double
+  v_forward_v : Double
+  v_backward_v : Double
+  i_rx_clamp_a : Double
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct BergeronConfig {
+  z0_ohm : Double
+  td_s : Double
+  bounces : Int32
+  edge : SwitchingEdge
+  corner : Corner
+  rx_r_term_ohm : Double?
+  rx_v_term_v : Double?
+  settle_band_v : Double
+}
+pub fn BergeronConfig::default(edge? : SwitchingEdge, corner? : Corner) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct BergeronResult {
+  driver_model : String
+  receiver_model : String
+  config : BergeronConfig
+  v_initial_v : Double
+  v_steady_final_v : Double
+  v_rx_max_v : Double
+  v_rx_min_v : Double
+  v_drv_max_v : Double
+  v_drv_min_v : Double
+  overshoot_v : Double
+  undershoot_v : Double
+  max_rx_clamp_current_a : Double
+  first_crossing_time_s : Double?
+  ringback_violation : Bool
+  ringback_margin_v : Double?
+  settling_time_s : Double?
+  final_residual_v : Double
+  vinl_v : Double?
+  vinh_v : Double?
+  bounces : Array[BergeronBounce]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Corner {
+  Typ
+  Min
+  Max
+}
+pub fn Corner::all() -> Array[Self]
+pub fn Corner::label(Self) -> String
+pub fn Corner::parse(String) -> Result[Self, IbisError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DcOperatingPoint {
+  model_name : String
+  corner : Corner
+  drive_state : DriveState
+  r_load_ohm : Double
+  v_term_v : Double
+  v_pin_v : Double
+  i_pin_a : Double
+  kcl_residual_a : Double
+  iterations : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DiffPinEntry {
+  pin_name : String
+  inv_pin : String
+  vdiff : Double
+  tdelay_typ : Double
+  tdelay_min : Double?
+  tdelay_max : Double?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DriveState {
+  Low
+  High
+  HiZ
+}
+pub fn DriveState::parse(String) -> Result[Self, IbisError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EnableMode {
+  ActiveHigh
+  ActiveLow
+}
+pub fn EnableMode::to_ibis_string(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisAuditCertificate {
+  file_name : String
+  ibis_ver : String
+  certified : Bool
+  error_count : Int32
+  warning_count : Int32
+  models_audited : Int32
+  pins_checked : Int32
+  iv_curves_checked : Int32
+  vt_endpoints_checked : Int32
+  max_vt_endpoint_err_v : Double
+  max_vt_endpoint_err_pct : Double
+  vt_residuals : Array[VtEndpointResidual]
+  model_summaries : Array[ModelAuditSummary]
+  findings : Array[AuditFinding]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisComponent {
+  name : String
+  manufacturer : String
+  package_spec : PackageSpec
+  pins : Array[PinEntry]
+  diff_pins : Array[DiffPinEntry]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisDiffReport {
+  baseline_file : String
+  candidate_file : String
+  passed : Bool
+  v_tol_v : Double
+  i_tol_a : Double
+  missing_models : Array[String]
+  added_models : Array[String]
+  max_iv_delta_a : Double
+  max_dc_point_delta_v : Double
+  max_vt_delta_v : Double
+  max_bergeron_delta_v : Double
+  model_diffs : Array[ModelDiffEntry]
+  notes : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum IbisError {
+  SyntaxError(Int32, String)
+  InvalidNumber(Int32, String, String)
+  UnsupportedKeyword(Int32, String)
+  MissingRequiredSection(String)
+  InvalidModelReference(String, String)
+  NonMonotonicAxis(Int32, String)
+  InvalidEncoding(Int32, String)
+  SolverFailure(String)
+  InvalidParameter(String)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisFile {
+  header : IbisHeader
+  components : Array[IbisComponent]
+  models : Array[IbisModel]
+}
+pub fn IbisFile::find_component(Self, String) -> IbisComponent?
+pub fn IbisFile::find_model(Self, String) -> IbisModel?
+pub fn IbisFile::summary(Self) -> IbisFileSummary
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisFileSummary {
+  ibis_ver : String
+  file_name : String
+  file_rev : String
+  comment_char : String
+  component_count : Int32
+  total_pins : Int32
+  total_diff_pins : Int32
+  model_count : Int32
+  model_names : Array[String]
+  total_iv_points : Int32
+  total_waveforms : Int32
+  total_vt_points : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisHeader {
+  ibis_ver : String
+  comment_char : Char
+  file_name : String
+  file_rev : String
+  date : String?
+  source : String?
+  notes : Array[String]
+  disclaimer : Array[String]
+  copyright : String?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IbisModel {
+  name : String
+  model_type : ModelType
+  polarity : Polarity?
+  enable : EnableMode?
+  vinl : Double?
+  vinh : Double?
+  vmeas : Double?
+  cref : Double?
+  rref : Double?
+  vref : Double?
+  c_comp : Triplet
+  temperature_range : Triplet?
+  voltage_range : Triplet?
+  pullup_reference : Triplet?
+  pulldown_reference : Triplet?
+  power_clamp_reference : Triplet?
+  gnd_clamp_reference : Triplet?
+  pulldown : Array[IvPoint]
+  pullup : Array[IvPoint]
+  gnd_clamp : Array[IvPoint]
+  power_clamp : Array[IvPoint]
+  ramp : RampSpec?
+  rising_waveforms : Array[WaveformTable]
+  falling_waveforms : Array[WaveformTable]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct IvPoint {
+  voltage : Double
+  i_typ : Double
+  i_min : Double?
+  i_max : Double?
+}
+pub fn IvPoint::current_at(Self, Corner) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelAuditSummary {
+  model_name : String
+  model_type : ModelType
+  iv_tables_checked : Int32
+  waveforms_checked : Int32
+  monotonic_all_corners : Bool
+  sweep_coverage_ok : Bool
+  max_vt_endpoint_err_v : Double
+  max_vt_endpoint_err_pct : Double
+  error_count : Int32
+  warning_count : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelDiffEntry {
+  model_name : String
+  max_iv_delta_a : Double
+  max_dc_point_delta_v : Double
+  max_vt_delta_v : Double
+  bergeron_overshoot_delta_v : Double
+  bergeron_undershoot_delta_v : Double
+  within_tolerance : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ModelType {
+  Input
+  Output
+  IO
+  ThreeState
+  OpenDrain
+  OpenSink
+  OpenSource
+  Terminator
+}
+pub fn ModelType::from_ibis_string(String, Int32) -> Result[Self, IbisError]
+pub fn ModelType::has_pulldown(Self) -> Bool
+pub fn ModelType::has_pullup(Self) -> Bool
+pub fn ModelType::is_driver(Self) -> Bool
+pub fn ModelType::is_receiver(Self) -> Bool
+pub fn ModelType::to_ibis_string(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PackageSpec {
+  r_pkg : Triplet
+  l_pkg : Triplet
+  c_pkg : Triplet
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PinEntry {
+  pin_name : String
+  signal_name : String
+  model_name : String
+  r_pin : Double?
+  l_pin : Double?
+  c_pin : Double?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Polarity {
+  NonInverting
+  Inverting
+}
+pub fn Polarity::to_ibis_string(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RampRate {
+  dv : Double
+  dt : Double
+}
+pub fn RampRate::slew_rate_v_per_s(Self) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RampSpec {
+  dv_dt_r : RampTriplet?
+  dv_dt_f : RampTriplet?
+  r_load : Double?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RampTriplet {
+  typ : RampRate
+  min : RampRate?
+  max : RampRate?
+}
+pub fn RampTriplet::at(Self, Corner) -> RampRate
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SwitchingEdge {
+  Rising
+  Falling
+}
+pub fn SwitchingEdge::parse(String) -> Result[Self, IbisError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Triplet {
+  typ : Double
+  min : Double?
+  max : Double?
+}
+pub fn Triplet::at(Self, Corner) -> Double
+pub fn Triplet::uniform(Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum UnitDimension {
+  Voltage
+  Current
+  Time
+  Resistance
+  Inductance
+  Capacitance
+  Temperature
+  Dimensionless
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct VtEndpointResidual {
+  model_name : String
+  edge : SwitchingEdge
+  waveform_index : Int32
+  corner : Corner
+  r_fixture_ohm : Double
+  v_fixture_v : Double
+  vt_start_v : Double
+  dc_start_v : Double
+  start_err_v : Double
+  start_err_pct : Double
+  vt_end_v : Double
+  dc_end_v : Double
+  end_err_v : Double
+  end_err_pct : Double
+  passed : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct VtPoint {
+  time : Double
+  v_typ : Double
+  v_min : Double?
+  v_max : Double?
+}
+pub fn VtPoint::voltage_at(Self, Corner) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct WaveformTable {
+  edge : SwitchingEdge
+  r_fixture : Double
+  v_fixture : Double
+  v_fixture_min : Double?
+  v_fixture_max : Double?
+  c_fixture : Double?
+  l_fixture : Double?
+  r_dut : Double?
+  l_dut : Double?
+  c_dut : Double?
+  points : Array[VtPoint]
+}
+pub fn WaveformTable::v_fixture_at(Self, Corner) -> Double
+
+// Type aliases
+
+// Traits
