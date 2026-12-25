@@ -1,0 +1,274 @@
+[IBIS Ver]  5.1
+[Comment Char]  !_char
+! Exact SI-scaled physical twin of cmos33_io.ibs (mV, mA, ps, mohm, fF, pH)
+[File Name]  cmos33_io_si_twin.ibs
+[File Rev]  1.0
+[Date]  2026-12-25
+[Source]  MoonBit IBIS Clean-Room Synthetic Semiconductor Model
+[Notes]
+Original synthetic 3.3V CMOS transceiver model (Apache-2.0).
+All V-t endpoints match exact nonlinear I-V DC load-line intersections.
+[Disclaimer]
+Synthetic model for Signal Integrity verification and CI gating.
+[Copyright]  Copyright 2026 MoonBit IBIS Contributors
+
+[Component]  MP33_TRANSCEIVER ! component header
+[Manufacturer]  MoonPort Semiconductor (Synthetic)
+[Package]
+R_pkg  145mohm  95mohm  220mohm
+L_pkg  2400pH  1600pH  3800pH
+C_pkg  750fF  500fF  1150fF
+
+[Pin]  signal_name  model_name  R_pin  L_pin  C_pin
+A1  DQ0  CMOS33_IO  120mohm  2100pH  680fF
+A2  DQ1  CMOS33_IO  130mohm  2200pH  700fF
+B1  CLK_P  CMOS33_IN
+B2  CLK_N  CMOS33_IN
+C1  VDD33  POWER
+C2  VSS  GND
+D1  NC_PAD  NC
+
+[Diff Pin]  inv_pin  vdiff  tdelay_typ  tdelay_min  tdelay_max
+B1  B2  200mV  15ps  10ps  25ps
+
+[Model]  CMOS33_IO
+Model_type  I/O
+Polarity  Non-Inverting
+Enable  Active-High
+Vinl = 800mV
+Vinh = 2000mV
+Vmeas = 1650mV
+Cref = 5000fF
+Rref = 0.05kohm
+Vref = 0.0mV
+C_comp  3200fF  2400fF  4200fF
+
+[Temperature Range]  25C  125C  0.0C
+[Voltage Range]  3300mV  3000mV  3600mV
+
+[Pulldown] ! voltage in mV, current in mA
+-3300mV  -76.362mA  -53.928mA  -105.787mA
+-2500mV  -67.683mA  -47.375mA  -94.745mA
+-1500mV  -49.19mA  -33.941mA  -70.021mA
+-800mV  -29.037mA  -19.85mA  -41.793mA
+-400mV  -15.022mA  -10.234mA  -21.71mA
+0.0mV  0.0mA  0.0mA  0.0mA
+300mV  11.324mA  7.711mA  16.377mA
+600mV  22.209mA  15.153mA  32.041mA
+1000mV  35.424mA  24.273mA  50.843mA
+1500mV  49.19mA  33.941mA  70.021mA
+2000mV  59.788mA  41.561mA  84.369mA
+2600mV  68.997mA  48.356mA  96.442mA
+3300mV  76.362mA  53.928mA  105.787mA
+4000mV  81.554mA  57.919mA  112.222mA
+5000mV  87.09mA  62.186mA  119.021mA
+6000mV  91.664mA  65.684mA  124.657mA
+6600mV  94.215mA  67.622mA  127.818mA
+
+[Pullup] ! voltage in mV, current in mA
+-3300mV  72.647mA  51.176mA  101.087mA
+-2500mV  64.29mA  44.883mA  90.416mA
+-1500mV  46.65mA  32.101mA  66.73mA
+-800mV  27.517mA  18.759mA  39.804mA
+-400mV  14.232mA  9.669mA  20.672mA
+0.0mV  0.0mA  0.0mA  0.0mA
+300mV  -10.729mA  -7.285mA  -15.594mA
+600mV  -21.044mA  -14.318mA  -30.513mA
+1000mV  -33.575mA  -22.943mA  -48.43mA
+1500mV  -46.65mA  -32.101mA  -66.73mA
+2000mV  -56.742mA  -39.339mA  -80.454mA
+2600mV  -65.55mA  -45.821mA  -92.05mA
+3300mV  -72.647mA  -51.176mA  -101.087mA
+4000mV  -77.698mA  -55.049mA  -107.368mA
+5000mV  -83.143mA  -59.237mA  -114.073mA
+6000mV  -87.684mA  -62.704mA  -119.675mA
+6600mV  -90.226mA  -64.633mA  -122.827mA
+
+[GND Clamp] ! voltage in mV, current in mA
+-3300mV  -354.062mA  -270.368mA  -469.709mA
+-2500mV  -212.062mA  -160.128mA  -283.853mA
+-1800mV  -114.062mA  -84.668mA  -154.829mA
+-1200mV  -49.562mA  -35.588mA  -69.197mA
+-900mV  -24.062mA  -16.448mA  -35.021mA
+-700mV  -9.562mA  -5.688mA  -15.437mA
+-550mV  0.0mA  0.0mA  -2.429mA
+-300mV  0.0mA  0.0mA  0.0mA
+0.0mV  0.0mA  0.0mA  0.0mA
+1500mV  0.0mA  0.0mA  0.0mA
+3300mV  0.0mA  0.0mA  0.0mA
+
+[POWER Clamp] ! voltage in mV, current in mA
+-3300mV  354.063mA  270.368mA  469.709mA
+-2500mV  212.063mA  160.128mA  283.853mA
+-1800mV  114.063mA  84.668mA  154.829mA
+-1200mV  49.562mA  35.588mA  69.197mA
+-900mV  24.062mA  16.448mA  35.021mA
+-700mV  9.562mA  5.688mA  15.437mA
+-550mV  0.0mA  0.0mA  2.429mA
+-300mV  0.0mA  0.0mA  0.0mA
+0.0mV  0.0mA  0.0mA  0.0mA
+
+[Ramp]
+dV/dt_r  1218.461mV/162ps  932.9mV/191ps  1522.156mV/99ps
+dV/dt_f  1246.498mV/153ps  960.113mV/195ps  1548.104mV/128ps
+R_load = 0.05kohm
+
+[Rising Waveform]
+R_fixture = 0.05kohm
+V_fixture = 0.0mV
+V_fixture_min = 0.0mV
+V_fixture_max = 0.0mV
+0.0ps  0.0mV  0.0mV  0.0mV
+100ps  0.0mV  0.0mV  0.0mV
+200ps  0.0mV  0.0mV  0.0mV
+300ps  0.0mV  0.0mV  0.0mV
+400ps  0.0mV  0.0mV  0.0mV
+500ps  0.0mV  0.0mV  35.234mV
+600ps  11.763mV  0.0mV  500.445mV
+700ps  94.633mV  2.859mV  2036.48mV
+800ps  545.301mV  17.084mV  2501.692mV
+900ps  1485.468mV  76.248mV  2536.926mV
+1000ps  1936.136mV  288.905mV  2536.926mV
+1100ps  2019.006mV  777.417mV  2536.926mV
+1200ps  2030.769mV  1265.929mV  2536.926mV
+1300ps  2030.769mV  1478.585mV  2536.926mV
+1400ps  2030.769mV  1537.749mV  2536.926mV
+1500ps  2030.769mV  1551.975mV  2536.926mV
+1600ps  2030.769mV  1554.833mV  2536.926mV
+1700ps  2030.769mV  1554.833mV  2536.926mV
+1800ps  2030.769mV  1554.833mV  2536.926mV
+1900ps  2030.769mV  1554.833mV  2536.926mV
+2000ps  2030.769mV  1554.833mV  2536.926mV
+2100ps  2030.769mV  1554.833mV  2536.926mV
+2200ps  2030.769mV  1554.833mV  2536.926mV
+2300ps  2030.769mV  1554.833mV  2536.926mV
+2400ps  2030.769mV  1554.833mV  2536.926mV
+
+[Rising Waveform]
+R_fixture = 0.05kohm
+V_fixture = 3300mV
+V_fixture_min = 3000mV
+V_fixture_max = 3600mV
+0.0ps  1222.503mV  1399.812mV  1019.827mV
+100ps  1222.503mV  1399.812mV  1019.827mV
+200ps  1222.503mV  1399.812mV  1019.827mV
+300ps  1222.503mV  1399.812mV  1019.827mV
+400ps  1222.503mV  1399.812mV  1019.827mV
+500ps  1222.503mV  1399.812mV  1055.661mV
+600ps  1234.536mV  1399.812mV  1528.803mV
+700ps  1319.314mV  1402.754mV  3091.023mV
+800ps  1780.352mV  1417.394mV  3564.166mV
+900ps  2742.151mV  1478.284mV  3600mV
+1000ps  3203.189mV  1697.144mV  3600mV
+1100ps  3287.966mV  2199.906mV  3600mV
+1200ps  3300mV  2702.668mV  3600mV
+1300ps  3300mV  2921.528mV  3600mV
+1400ps  3300mV  2982.418mV  3600mV
+1500ps  3300mV  2997.058mV  3600mV
+1600ps  3300mV  3000mV  3600mV
+1700ps  3300mV  3000mV  3600mV
+1800ps  3300mV  3000mV  3600mV
+1900ps  3300mV  3000mV  3600mV
+2000ps  3300mV  3000mV  3600mV
+2100ps  3300mV  3000mV  3600mV
+2200ps  3300mV  3000mV  3600mV
+2300ps  3300mV  3000mV  3600mV
+2400ps  3300mV  3000mV  3600mV
+
+[Falling Waveform]
+R_fixture = 0.05kohm
+V_fixture = 3300mV
+V_fixture_min = 3000mV
+V_fixture_max = 3600mV
+0.0ps  3300mV  3000mV  3600mV
+100ps  3300mV  3000mV  3600mV
+200ps  3300mV  3000mV  3600mV
+300ps  3300mV  3000mV  3600mV
+400ps  3300mV  3000mV  3598.138mV
+500ps  3299.035mV  3000mV  3526.586mV
+600ps  3279.685mV  3000mV  2676.538mV
+700ps  3139.668mV  2996.537mV  1245.974mV
+800ps  2472.525mV  2979.155mV  1030.965mV
+900ps  1556.749mV  2904.146mV  1019.827mV
+1000ps  1270.534mV  2635.317mV  1019.827mV
+1100ps  1227.114mV  2078.863mV  1019.827mV
+1200ps  1222.503mV  1620.711mV  1019.827mV
+1300ps  1222.503mV  1452.803mV  1019.827mV
+1400ps  1222.503mV  1410.564mV  1019.827mV
+1500ps  1222.503mV  1401.034mV  1019.827mV
+1600ps  1222.503mV  1399.812mV  1019.827mV
+1700ps  1222.503mV  1399.812mV  1019.827mV
+1800ps  1222.503mV  1399.812mV  1019.827mV
+1900ps  1222.503mV  1399.812mV  1019.827mV
+2000ps  1222.503mV  1399.812mV  1019.827mV
+2100ps  1222.503mV  1399.812mV  1019.827mV
+2200ps  1222.503mV  1399.812mV  1019.827mV
+2300ps  1222.503mV  1399.812mV  1019.827mV
+2400ps  1222.503mV  1399.812mV  1019.827mV
+
+[Falling Waveform]
+R_fixture = 0.05kohm
+V_fixture = 0.0mV
+V_fixture_min = 0.0mV
+V_fixture_max = 0.0mV
+0.0ps  2030.769mV  1554.833mV  2536.926mV
+100ps  2030.769mV  1554.833mV  2536.926mV
+200ps  2030.769mV  1554.833mV  2536.926mV
+300ps  2030.769mV  1554.833mV  2536.926mV
+400ps  2030.769mV  1554.833mV  2535.095mV
+500ps  2029.826mV  1554.833mV  2464.743mV
+600ps  2010.911mV  1554.833mV  1628.942mV
+700ps  1874.044mV  1551.469mV  222.357mV
+800ps  1221.906mV  1534.58mV  10.952mV
+900ps  326.728mV  1461.697mV  0.0mV
+1000ps  46.951mV  1200.487mV  0.0mV
+1100ps  4.507mV  659.805mV  0.0mV
+1200ps  0.0mV  214.638mV  0.0mV
+1300ps  0.0mV  51.489mV  0.0mV
+1400ps  0.0mV  10.448mV  0.0mV
+1500ps  0.0mV  1.187mV  0.0mV
+1600ps  0.0mV  0.0mV  0.0mV
+1700ps  0.0mV  0.0mV  0.0mV
+1800ps  0.0mV  0.0mV  0.0mV
+1900ps  0.0mV  0.0mV  0.0mV
+2000ps  0.0mV  0.0mV  0.0mV
+2100ps  0.0mV  0.0mV  0.0mV
+2200ps  0.0mV  0.0mV  0.0mV
+2300ps  0.0mV  0.0mV  0.0mV
+2400ps  0.0mV  0.0mV  0.0mV
+
+[Model]  CMOS33_IN
+Model_type  Input
+Polarity  Non-Inverting
+Vinl = 800mV
+Vinh = 2000mV
+C_comp  2100fF  1600fF  2800fF
+
+[Temperature Range]  25C  125C  0.0C
+[Voltage Range]  3300mV  3000mV  3600mV
+
+[GND Clamp] ! voltage in mV, current in mA
+-3300mV  -354.062mA  -270.368mA  -469.709mA
+-2500mV  -212.062mA  -160.128mA  -283.853mA
+-1800mV  -114.062mA  -84.668mA  -154.829mA
+-1200mV  -49.562mA  -35.588mA  -69.197mA
+-900mV  -24.062mA  -16.448mA  -35.021mA
+-700mV  -9.562mA  -5.688mA  -15.437mA
+-550mV  0.0mA  0.0mA  -2.429mA
+-300mV  0.0mA  0.0mA  0.0mA
+0.0mV  0.0mA  0.0mA  0.0mA
+1500mV  0.0mA  0.0mA  0.0mA
+3300mV  0.0mA  0.0mA  0.0mA
+
+[POWER Clamp] ! voltage in mV, current in mA
+-3300mV  354.063mA  270.368mA  469.709mA
+-2500mV  212.063mA  160.128mA  283.853mA
+-1800mV  114.063mA  84.668mA  154.829mA
+-1200mV  49.562mA  35.588mA  69.197mA
+-900mV  24.062mA  16.448mA  35.021mA
+-700mV  9.562mA  5.688mA  15.437mA
+-550mV  0.0mA  0.0mA  2.429mA
+-300mV  0.0mA  0.0mA  0.0mA
+0.0mV  0.0mA  0.0mA  0.0mA
+
+[End]

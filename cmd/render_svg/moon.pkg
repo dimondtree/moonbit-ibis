@@ -1,0 +1,5 @@
+import {
+  "moonport/ibis",
+}
+
+pkgtype(kind: "executable")
