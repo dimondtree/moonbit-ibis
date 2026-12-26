@@ -352,7 +352,8 @@ pub fn render_si_svg(
   write_polyline(sb, px_iv, py_low, "#38bdf8", "2.2", "")
   write_polyline(sb, px_iv, py_high, "#34d399", "2.2", "")
 
-  // Highlight exact Brent DC operating points on 50-ohm load lines
+  // Highlight exact Brent DC operating points on 50-ohm load lines (explicitly annotate any solver failure)
+  let p1_diag : Array[String] = []
   match solve_dc_operating_point(driver, High, Typ, 50.0, 0.0) {
     Ok(pt) => {
       let cx = map_x(pt.v_pin_v, iv_vmin, iv_vmax, p1x, p1w)
@@ -371,7 +372,10 @@ pub fn render_si_svg(
         "\" r=\"4.5\" fill=\"#34d399\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>\n",
       )
     }
-    Err(_) => ()
+    Err(e) =>
+      p1_diag.push(
+        "High 50-ohm DC Q-point unavailable: " + ToJson::to_json(e).stringify(),
+      )
   }
   match solve_dc_operating_point(driver, Low, Typ, 50.0, vcc) {
     Ok(pt) => {
@@ -391,7 +395,20 @@ pub fn render_si_svg(
         "\" r=\"4.5\" fill=\"#38bdf8\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>\n",
       )
     }
-    Err(_) => ()
+    Err(e) =>
+      p1_diag.push(
+        "Low 50-ohm DC Q-point unavailable: " + ToJson::to_json(e).stringify(),
+      )
+  }
+  for di in 0..<p1_diag.length() {
+    let dy = p1y + 16.0 + di.to_double() * 14.0
+    sb.write_string(
+      "<text x=\"84\" y=\"" +
+      fmt_fixed(dy, 1) +
+      "\" fill=\"#f87171\" font-size=\"10\">! " +
+      xml_escape(p1_diag[di]) +
+      "</text>\n",
+    )
   }
   sb.write_string(
     "<text x=\"80\" y=\"381\" fill=\"#38bdf8\" font-size=\"10\">■ Pulldown+Clamps</text>" +
@@ -473,6 +490,7 @@ pub fn render_si_svg(
     )
   }
 
+  let p2_diag : Array[String] = []
   for w in all_wfs {
     let col = match w.edge {
       Rising => "#34d399"
@@ -492,7 +510,7 @@ pub fn render_si_svg(
     write_polyline(sb, xs_t, ys_max, col, "1.0", "3,3")
     write_polyline(sb, xs_t, ys_typ, col, "2.2", "")
 
-    // Draw exact Brent DC steady-state endpoint markers (Typ)
+    // Draw exact Brent DC steady-state endpoint markers (Typ), annotating any solver error
     let (s_st, e_st) = match w.edge {
       Rising => (Low, High)
       Falling => (High, Low)
@@ -521,7 +539,10 @@ pub fn render_si_svg(
           "\" width=\"7\" height=\"7\" fill=\"#fbbf24\" stroke=\"#0f172a\"/>\n",
         )
       }
-      Err(_) => ()
+      Err(e) =>
+        p2_diag.push(
+          "V-t start DC solve error: " + ToJson::to_json(e).stringify(),
+        )
     }
     match
       solve_waveform_dc_endpoint(
@@ -549,8 +570,21 @@ pub fn render_si_svg(
           "\" width=\"7\" height=\"7\" fill=\"#fbbf24\" stroke=\"#0f172a\"/>\n",
         )
       }
-      Err(_) => ()
+      Err(e) =>
+        p2_diag.push(
+          "V-t end DC solve error: " + ToJson::to_json(e).stringify(),
+        )
     }
+  }
+  for di in 0..<p2_diag.length() {
+    let dy = p2y + 16.0 + di.to_double() * 14.0
+    sb.write_string(
+      "<text x=\"652\" y=\"" +
+      fmt_fixed(dy, 1) +
+      "\" fill=\"#f87171\" font-size=\"10\">! " +
+      xml_escape(p2_diag[di]) +
+      "</text>\n",
+    )
   }
   sb.write_string(
     "<text x=\"648\" y=\"381\" fill=\"#34d399\" font-size=\"10\">■ Rising V-t (Typ/Min/Max)</text>" +

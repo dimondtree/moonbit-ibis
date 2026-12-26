@@ -80,6 +80,39 @@ fn smooth_step(u : Double) -> Double {
 }
 
 ///|
+fn build_ramp_triplet(
+  wf : WaveformTable,
+  label : String,
+) -> Result[RampTriplet, IbisError] {
+  let (dv_t, dt_t) = match measure_vt_20_80(wf, Typ) {
+    Some(pair) => pair
+    None =>
+      return Err(
+        SolverFailure("Failed to measure 20%-80% Typ ramp for " + label),
+      )
+  }
+  let (dv_n, dt_n) = match measure_vt_20_80(wf, Min) {
+    Some(pair) => pair
+    None =>
+      return Err(
+        SolverFailure("Failed to measure 20%-80% Min ramp for " + label),
+      )
+  }
+  let (dv_x, dt_x) = match measure_vt_20_80(wf, Max) {
+    Some(pair) => pair
+    None =>
+      return Err(
+        SolverFailure("Failed to measure 20%-80% Max ramp for " + label),
+      )
+  }
+  Ok({
+    typ: { dv: round_to(dv_t, 6), dt: round_to(dt_t, 12), },
+    min: Some({ dv: round_to(dv_n, 6), dt: round_to(dt_n, 12), }),
+    max: Some({ dv: round_to(dv_x, 6), dt: round_to(dt_x, 12), }),
+  })
+}
+
+///|
 fn synthesize_waveform(
   model : IbisModel,
   edge : SwitchingEdge,
@@ -95,56 +128,41 @@ fn synthesize_waveform(
   t_width_min : Double,
   t_width_max : Double,
   end_offset_v~ : Double = 0.0,
-) -> WaveformTable {
+) -> Result[WaveformTable, IbisError] {
   let (st_start, st_end) = match edge {
     Rising => (Low, High)
     Falling => (High, Low)
   }
-  let dc_s_typ = solve_waveform_dc_endpoint(
-    model,
-    st_start,
-    Typ,
-    r_fixture,
-    v_fix_typ,
-  ).unwrap()
-  let dc_e_typ = solve_waveform_dc_endpoint(
-      model,
-      st_end,
-      Typ,
-      r_fixture,
-      v_fix_typ,
-    ).unwrap() +
-    end_offset_v
-  let dc_s_min = solve_waveform_dc_endpoint(
-    model,
-    st_start,
-    Min,
-    r_fixture,
-    v_fix_min,
-  ).unwrap()
-  let dc_e_min = solve_waveform_dc_endpoint(
-      model,
-      st_end,
-      Min,
-      r_fixture,
-      v_fix_min,
-    ).unwrap() +
-    end_offset_v
-  let dc_s_max = solve_waveform_dc_endpoint(
-    model,
-    st_start,
-    Max,
-    r_fixture,
-    v_fix_max,
-  ).unwrap()
-  let dc_e_max = solve_waveform_dc_endpoint(
-      model,
-      st_end,
-      Max,
-      r_fixture,
-      v_fix_max,
-    ).unwrap() +
-    end_offset_v
+  let dc_s_typ = match
+    solve_waveform_dc_endpoint(model, st_start, Typ, r_fixture, v_fix_typ) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let dc_e_typ = match
+    solve_waveform_dc_endpoint(model, st_end, Typ, r_fixture, v_fix_typ) {
+    Ok(v) => v + end_offset_v
+    Err(e) => return Err(e)
+  }
+  let dc_s_min = match
+    solve_waveform_dc_endpoint(model, st_start, Min, r_fixture, v_fix_min) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let dc_e_min = match
+    solve_waveform_dc_endpoint(model, st_end, Min, r_fixture, v_fix_min) {
+    Ok(v) => v + end_offset_v
+    Err(e) => return Err(e)
+  }
+  let dc_s_max = match
+    solve_waveform_dc_endpoint(model, st_start, Max, r_fixture, v_fix_max) {
+    Ok(v) => v
+    Err(e) => return Err(e)
+  }
+  let dc_e_max = match
+    solve_waveform_dc_endpoint(model, st_end, Max, r_fixture, v_fix_max) {
+    Ok(v) => v + end_offset_v
+    Err(e) => return Err(e)
+  }
 
   let steps = 24
   let points : Array[VtPoint] = []
@@ -178,7 +196,7 @@ fn synthesize_waveform(
       v_max: Some(round_to(dc_s_max + (dc_e_max - dc_s_max) * u_max, 6)),
     })
   }
-  {
+  Ok({
     edge,
     r_fixture,
     v_fixture: v_fix_typ,
@@ -190,7 +208,7 @@ fn synthesize_waveform(
     l_dut: None,
     c_dut: None,
     points,
-  }
+  })
 }
 
 ///|
@@ -198,7 +216,7 @@ fn build_cmos33_file(
   file_name : String,
   vt_end_offset_v : Double,
   inject_nonmonotonic : Bool,
-) -> IbisFile {
+) -> Result[IbisFile, IbisError] {
   let pd_vs : Array[Double] = [
     -3.3, -2.5, -1.5, -0.8, -0.4, 0.0, 0.3, 0.6, 1.0, 1.5, 2.0, 2.6, 3.3, 4.0, 5.0,
     6.0, 6.6,
@@ -286,86 +304,96 @@ fn build_cmos33_file(
     falling_waveforms: [],
   }
 
-  let rw0 = synthesize_waveform(
-    base_io,
-    Rising,
-    50.0,
-    0.0,
-    0.0,
-    0.0,
-    2.4e-9,
-    0.85e-9,
-    1.10e-9,
-    0.65e-9,
-    0.70e-9,
-    0.95e-9,
-    0.50e-9,
-    end_offset_v=vt_end_offset_v,
-  )
-  let rw1 = synthesize_waveform(
-    base_io,
-    Rising,
-    50.0,
-    3.3,
-    3.0,
-    3.6,
-    2.4e-9,
-    0.85e-9,
-    1.10e-9,
-    0.65e-9,
-    0.70e-9,
-    0.95e-9,
-    0.50e-9,
-  )
-  let fw0 = synthesize_waveform(
-    base_io,
-    Falling,
-    50.0,
-    3.3,
-    3.0,
-    3.6,
-    2.4e-9,
-    0.82e-9,
-    1.08e-9,
-    0.62e-9,
-    0.68e-9,
-    0.92e-9,
-    0.48e-9,
-  )
-  let fw1 = synthesize_waveform(
-    base_io,
-    Falling,
-    50.0,
-    0.0,
-    0.0,
-    0.0,
-    2.4e-9,
-    0.82e-9,
-    1.08e-9,
-    0.62e-9,
-    0.68e-9,
-    0.92e-9,
-    0.48e-9,
-  )
+  let rw0 = match
+    synthesize_waveform(
+      base_io,
+      Rising,
+      50.0,
+      0.0,
+      0.0,
+      0.0,
+      2.4e-9,
+      0.85e-9,
+      1.10e-9,
+      0.65e-9,
+      0.70e-9,
+      0.95e-9,
+      0.50e-9,
+      end_offset_v=vt_end_offset_v,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let rw1 = match
+    synthesize_waveform(
+      base_io,
+      Rising,
+      50.0,
+      3.3,
+      3.0,
+      3.6,
+      2.4e-9,
+      0.85e-9,
+      1.10e-9,
+      0.65e-9,
+      0.70e-9,
+      0.95e-9,
+      0.50e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw0 = match
+    synthesize_waveform(
+      base_io,
+      Falling,
+      50.0,
+      3.3,
+      3.0,
+      3.6,
+      2.4e-9,
+      0.82e-9,
+      1.08e-9,
+      0.62e-9,
+      0.68e-9,
+      0.92e-9,
+      0.48e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw1 = match
+    synthesize_waveform(
+      base_io,
+      Falling,
+      50.0,
+      0.0,
+      0.0,
+      0.0,
+      2.4e-9,
+      0.82e-9,
+      1.08e-9,
+      0.62e-9,
+      0.68e-9,
+      0.92e-9,
+      0.48e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
 
-  let (r_dv_t, r_dt_t) = measure_vt_20_80(rw0, Typ).unwrap()
-  let (r_dv_n, r_dt_n) = measure_vt_20_80(rw0, Min).unwrap()
-  let (r_dv_x, r_dt_x) = measure_vt_20_80(rw0, Max).unwrap()
-  let (f_dv_t, f_dt_t) = measure_vt_20_80(fw0, Typ).unwrap()
-  let (f_dv_n, f_dt_n) = measure_vt_20_80(fw0, Min).unwrap()
-  let (f_dv_x, f_dt_x) = measure_vt_20_80(fw0, Max).unwrap()
+  let ramp_r = match build_ramp_triplet(rw0, "CMOS33_IO rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let ramp_f = match build_ramp_triplet(fw0, "CMOS33_IO falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
 
   let ramp : RampSpec = {
-    dv_dt_r: Some({
-      typ: { dv: round_to(r_dv_t, 6), dt: round_to(r_dt_t, 12), },
-      min: Some({ dv: round_to(r_dv_n, 6), dt: round_to(r_dt_n, 12), }),
-      max: Some({ dv: round_to(r_dv_x, 6), dt: round_to(r_dt_x, 12), }),
-    }),
-    dv_dt_f: Some({
-      typ: { dv: round_to(f_dv_t, 6), dt: round_to(f_dt_t, 12), },
-      min: Some({ dv: round_to(f_dv_n, 6), dt: round_to(f_dt_n, 12), }),
-      max: Some({ dv: round_to(f_dv_x, 6), dt: round_to(f_dt_x, 12), }),
-    }),
+    dv_dt_r: Some(ramp_r),
+    dv_dt_f: Some(ramp_f),
     r_load: Some(50.0),
   }
 
@@ -403,7 +431,7 @@ fn build_cmos33_file(
     falling_waveforms: [],
   }
 
-  {
+  Ok({
     header: {
       ibis_ver: "5.1",
       comment_char: '|',
@@ -499,11 +527,11 @@ fn build_cmos33_file(
       },
     ],
     models: [cmos_io, cmos_in],
-  }
+  })
 }
 
 ///|
-fn build_sstl18_file() -> IbisFile {
+fn build_sstl18_file() -> Result[IbisFile, IbisError] {
   let vs : Array[Double] = [
     -1.8, -1.2, -0.6, -0.2, 0.0, 0.25, 0.5, 0.9, 1.35, 1.8, 2.4, 3.0, 3.6,
   ]
@@ -564,56 +592,58 @@ fn build_sstl18_file() -> IbisFile {
     falling_waveforms: [],
   }
 
-  let rw = synthesize_waveform(
-    base_drv,
-    Rising,
-    50.0,
-    0.0,
-    0.0,
-    0.0,
-    1.2e-9,
-    0.42e-9,
-    0.54e-9,
-    0.32e-9,
-    0.34e-9,
-    0.46e-9,
-    0.24e-9,
-  )
-  let fw = synthesize_waveform(
-    base_drv,
-    Falling,
-    50.0,
-    1.8,
-    1.7,
-    1.9,
-    1.2e-9,
-    0.40e-9,
-    0.52e-9,
-    0.30e-9,
-    0.32e-9,
-    0.44e-9,
-    0.22e-9,
-  )
-  let (r_dv_t, r_dt_t) = measure_vt_20_80(rw, Typ).unwrap()
-  let (r_dv_n, r_dt_n) = measure_vt_20_80(rw, Min).unwrap()
-  let (r_dv_x, r_dt_x) = measure_vt_20_80(rw, Max).unwrap()
-  let (f_dv_t, f_dt_t) = measure_vt_20_80(fw, Typ).unwrap()
-  let (f_dv_n, f_dt_n) = measure_vt_20_80(fw, Min).unwrap()
-  let (f_dv_x, f_dt_x) = measure_vt_20_80(fw, Max).unwrap()
+  let rw = match
+    synthesize_waveform(
+      base_drv,
+      Rising,
+      50.0,
+      0.0,
+      0.0,
+      0.0,
+      1.2e-9,
+      0.42e-9,
+      0.54e-9,
+      0.32e-9,
+      0.34e-9,
+      0.46e-9,
+      0.24e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw = match
+    synthesize_waveform(
+      base_drv,
+      Falling,
+      50.0,
+      1.8,
+      1.7,
+      1.9,
+      1.2e-9,
+      0.40e-9,
+      0.52e-9,
+      0.30e-9,
+      0.32e-9,
+      0.44e-9,
+      0.22e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let ramp_r = match build_ramp_triplet(rw, "SSTL18_FAST rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let ramp_f = match build_ramp_triplet(fw, "SSTL18_FAST falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
 
   let drv : IbisModel = {
     ..base_drv,
     ramp: Some({
-      dv_dt_r: Some({
-        typ: { dv: round_to(r_dv_t, 6), dt: round_to(r_dt_t, 12), },
-        min: Some({ dv: round_to(r_dv_n, 6), dt: round_to(r_dt_n, 12), }),
-        max: Some({ dv: round_to(r_dv_x, 6), dt: round_to(r_dt_x, 12), }),
-      }),
-      dv_dt_f: Some({
-        typ: { dv: round_to(f_dv_t, 6), dt: round_to(f_dt_t, 12), },
-        min: Some({ dv: round_to(f_dv_n, 6), dt: round_to(f_dt_n, 12), }),
-        max: Some({ dv: round_to(f_dv_x, 6), dt: round_to(f_dt_x, 12), }),
-      }),
+      dv_dt_r: Some(ramp_r),
+      dv_dt_f: Some(ramp_f),
       r_load: Some(50.0),
     }),
     rising_waveforms: [rw],
@@ -647,7 +677,7 @@ fn build_sstl18_file() -> IbisFile {
     falling_waveforms: [],
   }
 
-  {
+  Ok({
     header: {
       ibis_ver: "4.2",
       comment_char: '|',
@@ -708,11 +738,11 @@ fn build_sstl18_file() -> IbisFile {
       },
     ],
     models: [drv, rx],
-  }
+  })
 }
 
 ///|
-fn build_i2c_opendrain_file() -> IbisFile {
+fn build_i2c_opendrain_file() -> Result[IbisFile, IbisError] {
   let vs : Array[Double] = [
     -3.3, -2.0, -1.0, 0.0, 0.2, 0.4, 0.8, 1.5, 2.5, 3.3, 5.0, 6.6,
   ]
@@ -757,63 +787,65 @@ fn build_i2c_opendrain_file() -> IbisFile {
     falling_waveforms: [],
   }
 
-  let rw = synthesize_waveform(
-    base_od,
-    Rising,
-    1000.0,
-    3.3,
-    3.0,
-    3.6,
-    24.0e-9,
-    9.5e-9,
-    12.5e-9,
-    7.2e-9,
-    8.0e-9,
-    11.0e-9,
-    5.8e-9,
-  )
-  let fw = synthesize_waveform(
-    base_od,
-    Falling,
-    1000.0,
-    3.3,
-    3.0,
-    3.6,
-    12.0e-9,
-    4.5e-9,
-    6.0e-9,
-    3.2e-9,
-    3.6e-9,
-    5.0e-9,
-    2.4e-9,
-  )
-  let (r_dv_t, r_dt_t) = measure_vt_20_80(rw, Typ).unwrap()
-  let (r_dv_n, r_dt_n) = measure_vt_20_80(rw, Min).unwrap()
-  let (r_dv_x, r_dt_x) = measure_vt_20_80(rw, Max).unwrap()
-  let (f_dv_t, f_dt_t) = measure_vt_20_80(fw, Typ).unwrap()
-  let (f_dv_n, f_dt_n) = measure_vt_20_80(fw, Min).unwrap()
-  let (f_dv_x, f_dt_x) = measure_vt_20_80(fw, Max).unwrap()
+  let rw = match
+    synthesize_waveform(
+      base_od,
+      Rising,
+      1000.0,
+      3.3,
+      3.0,
+      3.6,
+      24.0e-9,
+      9.5e-9,
+      12.5e-9,
+      7.2e-9,
+      8.0e-9,
+      11.0e-9,
+      5.8e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw = match
+    synthesize_waveform(
+      base_od,
+      Falling,
+      1000.0,
+      3.3,
+      3.0,
+      3.6,
+      12.0e-9,
+      4.5e-9,
+      6.0e-9,
+      3.2e-9,
+      3.6e-9,
+      5.0e-9,
+      2.4e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let ramp_r = match build_ramp_triplet(rw, "I2C_OD rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let ramp_f = match build_ramp_triplet(fw, "I2C_OD falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
 
   let od : IbisModel = {
     ..base_od,
     ramp: Some({
-      dv_dt_r: Some({
-        typ: { dv: round_to(r_dv_t, 6), dt: round_to(r_dt_t, 12), },
-        min: Some({ dv: round_to(r_dv_n, 6), dt: round_to(r_dt_n, 12), }),
-        max: Some({ dv: round_to(r_dv_x, 6), dt: round_to(r_dt_x, 12), }),
-      }),
-      dv_dt_f: Some({
-        typ: { dv: round_to(f_dv_t, 6), dt: round_to(f_dt_t, 12), },
-        min: Some({ dv: round_to(f_dv_n, 6), dt: round_to(f_dt_n, 12), }),
-        max: Some({ dv: round_to(f_dv_x, 6), dt: round_to(f_dt_x, 12), }),
-      }),
+      dv_dt_r: Some(ramp_r),
+      dv_dt_f: Some(ramp_f),
       r_load: Some(1000.0),
     }),
     rising_waveforms: [rw],
     falling_waveforms: [fw],
   }
 
-  {
+  Ok({
     header: {
       ibis_ver: "3.2",
       comment_char: '|',
@@ -874,7 +906,7 @@ fn build_i2c_opendrain_file() -> IbisFile {
       },
     ],
     models: [od],
-  }
+  })
 }
 
 ///|
@@ -1193,15 +1225,35 @@ fn format_ibis_si_twin(file : IbisFile) -> String {
 pub fn builtin_fixture_text(name : String) -> Result[String, IbisError] {
   match name {
     "cmos33_io" =>
-      Ok(format_ibis(build_cmos33_file("cmos33_io.ibs", 0.0, false)))
+      match build_cmos33_file("cmos33_io.ibs", 0.0, false) {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
     "cmos33_io_si_twin" =>
-      Ok(format_ibis_si_twin(build_cmos33_file("cmos33_io.ibs", 0.0, false)))
-    "sstl18_fast" => Ok(format_ibis(build_sstl18_file()))
-    "i2c_opendrain" => Ok(format_ibis(build_i2c_opendrain_file()))
+      match build_cmos33_file("cmos33_io.ibs", 0.0, false) {
+        Ok(f) => Ok(format_ibis_si_twin(f))
+        Err(e) => Err(e)
+      }
+    "sstl18_fast" =>
+      match build_sstl18_file() {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
+    "i2c_opendrain" =>
+      match build_i2c_opendrain_file() {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
     "defect_vt_mismatch" =>
-      Ok(format_ibis(build_cmos33_file("defect_vt_mismatch.ibs", 0.35, false)))
+      match build_cmos33_file("defect_vt_mismatch.ibs", 0.35, false) {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
     "defect_nonmonotonic" =>
-      Ok(format_ibis(build_cmos33_file("defect_nonmonotonic.ibs", 0.0, true)))
+      match build_cmos33_file("defect_nonmonotonic.ibs", 0.0, true) {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
     _ =>
       Err(
         InvalidParameter(
