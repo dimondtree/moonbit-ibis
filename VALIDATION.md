@@ -4,13 +4,13 @@ This document records the measured verification, independent SciPy oracle accura
 
 ## 1. Toolchain & Build Environment
 
-- **Compiler**: `moonc v1.0.0-rc1+3c0520448` (enforced via `tools/check-moonc-version.py`, floor `>= 1.0.0-rc1`)
+- **Compiler**: `moonc v1.0.0-rc3+59b6157b9` (enforced via `tools/check-moonc-version.py`, floor `>= 1.0.0-rc1`)
 - **CLI / Runtime**: Node.js `v24.18.0`, Python `3.13.9` (NumPy + SciPy offline oracle), MinGW GCC `14.2.0`
 - **Targets verified**: `js`, `wasm-gc`, `native` (`--deny-warn` enforced on check, test, and release builds)
 
 ## 2. MoonBit Test Suite (3 Backends, `--deny-warn`)
 
-All **23** MoonBit tests pass identically across `js`, `wasm-gc`, and `native`:
+All **38** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` (with zero `unwrap()` calls and zero silent `Err(_) => ()` error-swallowing arms across library source files):
 
 | Test File | Count | Scope Covered |
 |---|---|---|
@@ -19,8 +19,9 @@ All **23** MoonBit tests pass identically across `js`, `wasm-gc`, and `native`:
 | `ibis_invariants_wbtest.mbt` | 3 | Whitebox Brent cubic convergence & bracket auto-expansion (`< 1e-12`), ascending vs descending I-V evaluation (`< 1e-15`), `R_dut` series KCL divider (`< 1e-12`) |
 | `ibis_audit_svg_test.mbt` | 5 | Clean fixtures IBISCHK certification (`< 0.1%` V-t residual), SI-unit twin `0.0` drift invariance, defective V-t mismatch / non-monotonic / dangling-pin fail-closed audits & `diff_ibis`, SSTL 1.8V overshoot & parallel termination, XML-escaped SVG & offline HTML generation |
 | `ibis_conformance_test.mbt` | 4 | All 8 `Model_type` categories + `NA` corner fallback, split-rail `[Pullup/Pulldown/Clamp Reference]` offsets, clamp sign-inversion / zero-crossing / vacuous empty file fail-closed audits, Bergeron ringback violation & invalid parameter guards |
+| `ibis_boundaries_test.mbt` | 15 | UTF-16 LE/BE BOM + CRLF/CR & malformed encoding rejections, extreme `f..T` 0-ULP SI suffix folding, `[Diff Pin]` 4/6-col skew metadata & dangling pin rejection, `Open_drain`/`Open_source`/`3-state`/`Terminator` audit & DC semantics, Pullup+Clamps negative-resistance audit & tolerance override, `[Ramp]` vs V-t slew discrepancy & missing `[Ramp]` warning, 3-corner Bergeron rising/falling ordering, `V_fixture_min`/`V_fixture_max` audit, descending I-V parity, multi-line metadata & next-line triplets, `diff_ibis` model/waveform regressions, SVG solver-error annotation, duplicate/malformed syntax guards, summary/enum parsers, full `R_dut`/`C_fixture`/`L_fixture` fixture round-trip |
 | `README.mbt.md` (`mbt check`) | 4 | Executable end-to-end public API documentation tests |
-| **Total** | **23** | **23 / 23 PASS on `js`, `wasm-gc`, and `native`** |
+| **Total** | **38** | **38 / 38 PASS on `js`, `wasm-gc`, and `native`** |
 
 ## 3. Independent Python 3 + NumPy / SciPy Oracle (`verification/verify_oracle.py`)
 
@@ -46,12 +47,12 @@ All **23** MoonBit tests pass identically across `js`, `wasm-gc`, and `native`:
   - Compiles and executes `examples/public_consumer/` in an isolated `moon work` workspace across `js`, `wasm-gc`, and `native` with `--deny-warn`.
   - Produces identical outputs across all 3 backends (`sstl_dc_high_v = 1.387798 V`, `sstl_max_overshoot_v = 582.94 mV`, `svg_bytes = 20805 B`, `html_bytes = 22061 B`, `si_twin_max_iv_delta = 0.0`, `si_twin_max_dc_delta = 0.0`).
 
-## 5. End-to-End Release Performance (`cmd/audit_suite`, 5-Run Median)
+## 5. End-to-End Release Performance (`tools/bench_perf.py`, `cmd/audit_suite`, 5-Run Median)
 
-Workload: full parse + canonical round-trip + 3-corner IBISCHK audit (all I-V monotonicity, sweep coverage, V-t DC load-line endpoints) + 2×3-corner 12-bounce Bergeron reflection simulations across all 6 `.ibs` fixtures:
+Measured under `moonc v1.0.0-rc3+59b6157b9` via `python tools/bench_perf.py` (1 warmup + 5 timed runs per backend). Workload: full parse + canonical round-trip + 3-corner IBISCHK audit (all I-V monotonicity, sweep coverage, V-t DC load-line endpoints) + 2×3-corner 12-bounce Bergeron reflection simulations across all 6 `.ibs` fixtures:
 
-| Backend | Artifact | 5-Run Median Latency |
-|---|---|---|
-| **Native** | `_build/native/release/build/cmd/audit_suite/audit_suite.exe` | **`32.24 ms`** |
-| **Wasm-GC** | `_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm` (`moonrun`) | **`63.62 ms`** |
-| **JS** | `_build/js/release/build/cmd/audit_suite/audit_suite.js` (`node`) | **`153.13 ms`** |
+| Backend | Artifact | 5-Run Median Latency | Min Latency |
+|---|---|---|---|
+| **Native** | `_build/native/release/build/cmd/audit_suite/audit_suite.exe` | **`29.90 ms`** | `29.24 ms` |
+| **Wasm-GC** | `_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm` (`moonrun`) | **`57.70 ms`** | `55.72 ms` |
+| **JS** | `_build/js/release/build/cmd/audit_suite/audit_suite.js` (`node`) | **`113.41 ms`** | `112.04 ms` |

@@ -6,7 +6,7 @@ MoonBit IBIS：纯 MoonBit ANSI/EIA-656 IBIS（`.ibs`）半导体引脚信号完
 
 ## 2. 项目简介
 
-MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI 的纯 MoonBit 1.0 Clean-Room 电子设计自动化（EDA）信号完整性（Signal Integrity, SI）核心库，面向 **ANSI/EIA-656 IBIS（I/O Buffer Information Specification）v3.2 / v4.2 / v5.1** 规范，完整实现了 Fail-Closed `.ibs` 词法/语法解析器与无损回写器（支持 9 档区分大小写 SI 单位前缀 0-ULP 指数折叠、自定义 `[Comment Char]`、`NA` 缺省角回退、UTF-8/UTF-16 BOM 与 CRLF、以及 `[Pullup]`/`[POWER Clamp]` 精确 VCC 相对电压坐标 $V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$）、**IBISCHK 风格物理合规审计器（`IbisAuditCertificate`）**、**分段线性 I-V 插值与 Brent 括号法非线性 DC 负载线求解器**、**含接收端 ESD 钳位二极管与可选并联端接的无损传输线 Bergeron 格点反射仿真器**、**快照回归比对工具（`diff_ibis`）**，以及**零依赖纯 MoonBit 三联 SVG 仪表盘与单文件离线 HTML 信号完整性审计报告渲染器**。项目全面支持 `js`、`wasm-gc`、`native` 三后端，基于 `moonc >= 1.0.0-rc1` 全量 `--deny-warn` 构建，并经独立 Python 3 + NumPy/SciPy（`scipy.optimize.brentq`、`scipy.interpolate.interp1d`）预言机交叉验证，DC 工作点、V-t 稳态端点与 252 步 Bergeron 反射波形最大偏差均 **`<= 1.377e-13 V`**，SI 单位换算与三后端浮点漂移均为 **`0.000e+00`**。
+MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI 的纯 MoonBit 1.0 Clean-Room 电子设计自动化（EDA）信号完整性（Signal Integrity, SI）核心库，面向 **ANSI/EIA-656 IBIS（I/O Buffer Information Specification）v3.2 / v4.2 / v5.1** 规范，完整实现了 Fail-Closed `.ibs` 词法/语法解析器与无损回写器（支持 9 档区分大小写 SI 单位前缀 0-ULP 指数折叠、自定义 `[Comment Char]`、`NA` 缺省角回退、UTF-8/UTF-16 BOM 与 CRLF、以及 `[Pullup]`/`[POWER Clamp]` 精确 VCC 相对电压坐标 $V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$）、**IBISCHK 风格物理合规审计器（`IbisAuditCertificate`）**、**分段线性 I-V 插值与 Brent 括号法非线性 DC 负载线求解器**、**含接收端 ESD 钳位二极管与可选并联端接的无损传输线 Bergeron 格点反射仿真器**、**快照回归比对工具（`diff_ibis`）**，以及**零依赖纯 MoonBit 三联 SVG 仪表盘与单文件离线 HTML 信号完整性审计报告渲染器**。项目全面支持 `js`、`wasm-gc`、`native` 三后端，已在 `moonc v1.0.0-rc3`（CI 下限 `>= 1.0.0-rc1`）下全量 `--deny-warn` 验证通过且库代码零 `unwrap()` 恐慌路径，并经独立 Python 3 + NumPy/SciPy（`scipy.optimize.brentq`、`scipy.interpolate.interp1d`）预言机交叉验证，DC 工作点、V-t 稳态端点与 252 步 Bergeron 反射波形最大偏差均 **`<= 1.377e-13 V`**，SI 单位换算与三后端浮点漂移均为 **`0.000e+00`**。
 
 ## 3. 项目方向与通用性说明
 
@@ -57,10 +57,10 @@ MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依�
 - **IBISCHK 风格物理审计、快照比对与离线可视化（`audit.mbt`、`svg.mbt`、`fixtures.mbt`）**：
   - `audit_ibis` 输出 `IbisAuditCertificate`（引脚引用完整性、I-V 扫描范围与单调性、组合曲线负阻检测、钳位零点与无源性、黄金 V-t/I-V DC 端点一致性、`[Ramp]` 斜率交叉检查及防空洞保护）；`diff_ibis` 执行跨版本回归门禁；`render_si_svg` 与 `render_html_report` 零依赖输出 XML 安全转义 SVG 与离线 HTML。
 - **已验证测试与独立预言机指标（详见 `VALIDATION.md`）**：
-  - **三后端单元测试**：`moonc >= 1.0.0-rc1`（`tools/check-moonc-version.py`）、`moon fmt --check`、冻结 `pkg.generated.mbti`、**23 项** MoonBit 测试（含 16 项黑盒测试、3 项白盒数学不变式测试与 4 项 `README.mbt.md` 可执行文档测试）在 `js` / `wasm-gc` / `native` 三后端 `--deny-warn` 全绿通过。
+  - **三后端单元测试**：`moonc v1.0.0-rc3`（`tools/check-moonc-version.py` 强制 `>= 1.0.0-rc1`）、`moon fmt --check`、冻结 `pkg.generated.mbti`、库代码零 `unwrap()` 且 SVG 渲染无静默 `Err(_) => ()` 吞错；**38 项** MoonBit 测试（含 31 项黑盒编解码/求解器/审计/边界与一致性测试、3 项白盒数学不变式测试与 4 项 `README.mbt.md` 可执行文档测试）在 `js` / `wasm-gc` / `native` 三后端 `--deny-warn` 全绿通过。
   - **独立 Python 3 + NumPy/SciPy 预言机（`verification/verify_oracle.py`）**：SI 单位与自定义注释符不变性误差 **`0.000e+00`**；21 组 DC 负载线求解对照 `scipy.optimize.brentq` 最大误差 **`1.101e-13 V`** / **`4.025e-16 A`**；6 份样例 60 组 V-t 稳态端点最大误差 **`1.377e-13 V`**；18 组 252 步 Bergeron 行波反射最大误差 **`4.986e-14 V`** / **`3.504e-16 A`**；`cmd/audit_suite` 三后端交叉漂移 **`0.000e+00`**。
   - **工程与消费者门禁**：`moon package --list` + `tools/ci-package.py` 验证真包、OSI Apache-2.0 `LICENSE` SHA-256 并拒绝 **9 项对抗变异包**；`tools/ci-consumers.py` 通过 **27 项** `tools/ibis.cjs` 真实子进程契约测试（含 `--stdin`、`--out --exclusive`、UTF-8/UTF-16 BOM、确定性退出码 `0`/`2`/`3`、非 ASCII 含空格路径与跨目录调用）；`tools/ci-public-consumer.py` 在隔离 `moon work` 工作区三后端实跑 `examples/public_consumer` 输出完全一致；4 个可运行示例位于 `cmd/main`、`cmd/audit_suite`、`cmd/render_svg`、`cmd/render_html`。
-  - **Release 端到端实测耗时（`cmd/audit_suite` 全量 6 份样例，5 次中位数）**：Native **`32.24 ms`**、Wasm-GC **`63.62 ms`**、JS **`153.13 ms`**。
+  - **Release 端到端实测耗时（`tools/bench_perf.py` 运行 `cmd/audit_suite` 全量 6 份样例，5 次中位数，`moonc v1.0.0-rc3`）**：Native **`29.90 ms`**、Wasm-GC **`57.70 ms`**、JS **`113.41 ms`**。
 
 ### 5.2 规范外非目标边界（Out-of-Spec Non-Goals）
 
@@ -87,4 +87,4 @@ MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依�
 
 - **目标 GitHub 仓库**：`https://github.com/moonport/moonbit-ibis`
 - **Mooncakes 包状态**：当前 `moon.mod` 中的 `moonport/ibis@0.1.0` 为本地提交前占位命名空间（尚未发布至 `mooncakes.io`，待绑定正式账号并完成 `moon publish` 实发后支持正式命名空间安装）；本地已通过 `moon package --list`、`tools/verify-package.py` 与 `tools/ci-package.py` 9 项对抗变异归档检验。
-- **Git 提交记录与 CI**：`main` 分支按模块与验证里程碑规范提交 **9 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、9 变异打包门禁、27 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证。
+- **Git 提交记录与 CI**：`main` 分支按模块与验证里程碑规范提交 **11 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、9 变异打包门禁、27 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证。
