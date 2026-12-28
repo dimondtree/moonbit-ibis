@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subprocess CLI contract test suite for `tools/ibis.cjs` (27 real end-to-end checks)."""
+"""Subprocess CLI contract test suite for `tools/ibis.cjs` (32 real end-to-end checks)."""
 
 from __future__ import annotations
 
@@ -253,7 +253,44 @@ def main() -> int:
         assert r.returncode == 2
         ok("invalid numeric CLI option rejected with exit 2")
 
-    assert passed == 27, f"Expected 27 checks, got {passed}"
+        # 28. Half-specified termination or negative --rx-r-term returns exit 2
+        r1 = run_cli(["simulate", "--rx-r-term", "65", str(EXAMPLES / "sstl18_fast.ibs")])
+        r2 = run_cli(["simulate", "--rx-v-term", "0.9", str(EXAMPLES / "sstl18_fast.ibs")])
+        r3 = run_cli(["simulate", "--rx-r-term", "-50", "--rx-v-term", "0.9", str(EXAMPLES / "sstl18_fast.ibs")])
+        assert r1.returncode == 2 and r2.returncode == 2 and r3.returncode == 2
+        ok("half-specified or non-positive --rx-r-term rejected with exit 2")
+
+        # 29. Non-positive --vt-tol-pct rejected with exit 2
+        r = run_cli(["audit", "--vt-tol-pct", "-1", str(EXAMPLES / "cmos33_io.ibs")])
+        assert r.returncode == 2
+        ok("non-positive --vt-tol-pct rejected fail-closed with exit 2")
+
+        # 30. Unterminated Open_drain simulate fails closed with exit 2 (prevents floating 14.9V)
+        r = run_cli(["simulate", "--driver", "I2C_OD", "--receiver", "I2C_OD", str(EXAMPLES / "i2c_opendrain.ibs")])
+        assert r.returncode == 2
+        assert decode_json(r)["ok"] is False
+        ok("unterminated Open_drain simulate fails closed with exit 2")
+
+        # 31. inspect & audit ddr3_selector.ibs reports [Model Selector] and certifies cleanly
+        ri = run_cli(["inspect", str(EXAMPLES / "ddr3_selector.ibs")])
+        assert ri.returncode == 0, ri.stderr
+        ji = decode_json(ri)
+        assert ji["summary"]["model_selector_count"] == 1
+        assert ji["model_selectors"][0]["name"] == "DDR3_DQ_SEL"
+        ra = run_cli(["audit", str(EXAMPLES / "ddr3_selector.ibs")])
+        assert ra.returncode == 0, ra.stderr
+        assert decode_json(ra)["audit"]["certified"] is True
+        ok("ddr3_selector.ibs [Model Selector] + [Model Spec] inspect & audit pass (exit 0)")
+
+        # 32. diff on open-drain and ddr3_selector yields 0.0 drift (exit 0)
+        rd1 = run_cli(["diff", str(EXAMPLES / "i2c_opendrain.ibs"), str(EXAMPLES / "i2c_opendrain.ibs")])
+        rd2 = run_cli(["diff", str(EXAMPLES / "ddr3_selector.ibs"), str(EXAMPLES / "ddr3_selector.ibs")])
+        assert rd1.returncode == 0 and rd2.returncode == 0
+        assert decode_json(rd1)["diff"]["max_bergeron_delta_v"] == 0.0
+        assert decode_json(rd2)["diff"]["max_bergeron_delta_v"] == 0.0
+        ok("diff on i2c_opendrain & ddr3_selector passes with 0.0 Bergeron drift")
+
+    assert passed == 32, f"Expected 32 checks, got {passed}"
     print(f"PASS All {passed} Node.js CLI consumer contract checks succeeded!")
     return 0
 

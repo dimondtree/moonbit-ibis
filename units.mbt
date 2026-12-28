@@ -1,35 +1,48 @@
 ///|
-/// Trim ASCII spaces, tabs, CR, and LF from both ends of `s`.
+fn is_ascii_ws_u16(u : UInt16) -> Bool {
+  u == 0x20 || u == 0x09 || u == 0x0D || u == 0x0A
+}
+
+///|
+fn is_ascii_digit_u16(u : UInt16) -> Bool {
+  u >= 0x30 && u <= 0x39
+}
+
+///|
+/// Trim ASCII spaces, tabs, CR, and LF from both ends of `s` without allocating intermediate arrays.
 fn trim_ascii(s : String) -> String {
-  let chars = s.to_array()
-  let n = chars.length()
+  let n = s.length()
   let mut start = 0
-  while start < n && is_ascii_ws(chars[start]) {
+  while start < n && is_ascii_ws_u16(s.code_unit_at(start)) {
     start = start + 1
   }
   let mut end = n
-  while end > start && is_ascii_ws(chars[end - 1]) {
+  while end > start && is_ascii_ws_u16(s.code_unit_at(end - 1)) {
     end = end - 1
   }
-  let sb = StringBuilder()
-  for i in start..<end {
-    sb.write_char(chars[i])
+  if start == 0 && end == n {
+    s
+  } else if start >= end {
+    ""
+  } else {
+    s.unsafe_substring(start~, end~)
   }
-  sb.to_string()
-}
-
-///|
-fn is_ascii_ws(c : Char) -> Bool {
-  c == ' ' || c == '\t' || c == '\r' || c == '\n'
-}
-
-///|
-fn is_ascii_digit(c : Char) -> Bool {
-  c >= '0' && c <= '9'
 }
 
 ///|
 fn to_lower_ascii(s : String) -> String {
+  let n = s.length()
+  let mut has_upper = false
+  for i in 0..<n {
+    let u = s.code_unit_at(i)
+    if u >= 0x41 && u <= 0x5A {
+      has_upper = true
+      break
+    }
+  }
+  if !has_upper {
+    return s
+  }
   let sb = StringBuilder()
   for c in s {
     if c >= 'A' && c <= 'Z' {
@@ -42,25 +55,23 @@ fn to_lower_ascii(s : String) -> String {
 }
 
 ///|
-/// Split `s` on one or more ASCII whitespace characters.
+/// Split `s` on one or more ASCII whitespace characters without allocating intermediate char arrays.
 fn split_ws(s : String) -> Array[String] {
   let out : Array[String] = []
-  let chars = s.to_array()
-  let n = chars.length()
+  let n = s.length()
   let mut i = 0
   while i < n {
-    while i < n && is_ascii_ws(chars[i]) {
+    while i < n && is_ascii_ws_u16(s.code_unit_at(i)) {
       i = i + 1
     }
     if i >= n {
       break
     }
-    let sb = StringBuilder()
-    while i < n && !is_ascii_ws(chars[i]) {
-      sb.write_char(chars[i])
+    let start = i
+    while i < n && !is_ascii_ws_u16(s.code_unit_at(i)) {
       i = i + 1
     }
-    out.push(sb.to_string())
+    out.push(s.unsafe_substring(start~, end=i))
   }
   out
 }
@@ -118,17 +129,15 @@ fn unit_matches_dimension(unit : String, dim : UnitDimension) -> Bool {
   if unit == "" {
     return true
   }
+  let lu = to_lower_ascii(unit)
   match dim {
-    Voltage => unit == "V"
-    Current => unit == "A"
-    Time => unit == "s" || unit == "S"
-    Resistance => {
-      let lu = to_lower_ascii(unit)
-      lu == "ohm" || lu == "ohms"
-    }
-    Inductance => unit == "H"
-    Capacitance => unit == "F"
-    Temperature => unit == "C"
+    Voltage => lu == "v" || lu == "volt" || lu == "volts"
+    Current => lu == "a" || lu == "amp" || lu == "amps"
+    Time => lu == "s" || lu == "sec"
+    Resistance => lu == "ohm" || lu == "ohms"
+    Inductance => lu == "h" || lu == "henry"
+    Capacitance => lu == "f" || lu == "farad"
+    Temperature => lu == "c" || lu == "degc"
     Dimensionless => false
   }
 }
@@ -148,23 +157,23 @@ pub fn parse_ibis_number(
   line : Int32,
 ) -> Result[Double, IbisError] {
   let trimmed = trim_ascii(token)
-  let chars = trimmed.to_array()
-  let n = chars.length()
+  let n = trimmed.length()
   if n == 0 {
     return Err(InvalidNumber(line, token, "Empty numeric token"))
   }
   let mut i = 0
-  if chars[i] == '+' || chars[i] == '-' {
-    i = i + 1
+  let u0 = trimmed.code_unit_at(0)
+  if u0 == 0x2B || u0 == 0x2D {
+    i = 1
   }
   let mut digit_count = 0
-  while i < n && is_ascii_digit(chars[i]) {
+  while i < n && is_ascii_digit_u16(trimmed.code_unit_at(i)) {
     digit_count = digit_count + 1
     i = i + 1
   }
-  if i < n && chars[i] == '.' {
+  if i < n && trimmed.code_unit_at(i) == 0x2E {
     i = i + 1
-    while i < n && is_ascii_digit(chars[i]) {
+    while i < n && is_ascii_digit_u16(trimmed.code_unit_at(i)) {
       digit_count = digit_count + 1
       i = i + 1
     }
@@ -175,19 +184,21 @@ pub fn parse_ibis_number(
   let mantissa_end = i
   let mut exp_val = 0
   let mut exp_overflow = false
-  if i < n && (chars[i] == 'e' || chars[i] == 'E') {
+  if i < n &&
+    (trimmed.code_unit_at(i) == 0x65 || trimmed.code_unit_at(i) == 0x45) {
     i = i + 1
     let mut exp_sign = 1
-    if i < n && (chars[i] == '+' || chars[i] == '-') {
-      if chars[i] == '-' {
+    if i < n &&
+      (trimmed.code_unit_at(i) == 0x2B || trimmed.code_unit_at(i) == 0x2D) {
+      if trimmed.code_unit_at(i) == 0x2D {
         exp_sign = -1
       }
       i = i + 1
     }
     let mut exp_digits = 0
-    while i < n && is_ascii_digit(chars[i]) {
+    while i < n && is_ascii_digit_u16(trimmed.code_unit_at(i)) {
       exp_digits = exp_digits + 1
-      let d = chars[i].to_int() - '0'.to_int()
+      let d = trimmed.code_unit_at(i).to_int() - 0x30
       if exp_val < 100000 {
         exp_val = exp_val * 10 + d
       } else {
@@ -205,29 +216,29 @@ pub fn parse_ibis_number(
   let mut si_exp = 0
   let mut unit_start = i
   if i < n {
-    match ibis_scale_exp10(chars[i]) {
-      Some(e10) => {
-        si_exp = e10
-        unit_start = i + 1
+    let cu = trimmed.code_unit_at(i).to_int()
+    if cu < 0x80 {
+      match ibis_scale_exp10(cu.unsafe_to_char()) {
+        Some(e10) => {
+          si_exp = e10
+          unit_start = i + 1
+        }
+        None => ()
       }
-      None => ()
     }
   }
-  let unit_sb = StringBuilder()
-  for j in unit_start..<n {
-    unit_sb.write_char(chars[j])
+  let unit_str = if unit_start < n {
+    trimmed.unsafe_substring(start=unit_start, end=n)
+  } else {
+    ""
   }
-  let unit_str = unit_sb.to_string()
   if !unit_matches_dimension(unit_str, dim) {
-    let raw_sb = StringBuilder()
-    for j in i..<n {
-      raw_sb.write_char(chars[j])
-    }
+    let raw_suffix = trimmed.unsafe_substring(start=i, end=n)
     return Err(
       InvalidNumber(
         line,
         token,
-        "Invalid SI scale or unit suffix '" + raw_sb.to_string() + "'",
+        "Invalid SI scale or unit suffix '" + raw_suffix + "'",
       ),
     )
   }
@@ -237,15 +248,16 @@ pub fn parse_ibis_number(
     )
   }
   let total_exp = exp_val + si_exp
-  let folded_sb = StringBuilder()
-  for j in 0..<mantissa_end {
-    folded_sb.write_char(chars[j])
+  let folded_str = if si_exp == 0 && unit_start == n {
+    trimmed
+  } else if total_exp == 0 {
+    trimmed.unsafe_substring(start=0, end=mantissa_end)
+  } else {
+    trimmed.unsafe_substring(start=0, end=mantissa_end) +
+    "e" +
+    total_exp.to_string()
   }
-  if total_exp != 0 {
-    folded_sb.write_char('e')
-    folded_sb.write_string(total_exp.to_string())
-  }
-  let scaled = try @string.parse_double(folded_sb.to_string()) catch {
+  let scaled = try @string.parse_double(folded_str) catch {
     _ =>
       return Err(
         InvalidNumber(line, token, "Failed to parse floating-point literal"),

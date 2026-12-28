@@ -183,6 +183,8 @@ function parseArgs(argv) {
     edge: "rising",
     rxRTerm: 0.0,
     rxVTerm: 0.0,
+    hasRxRTerm: false,
+    hasRxVTerm: false,
     vTol: 0.01,
     iTol: 0.001,
     title: "",
@@ -235,8 +237,10 @@ function parseArgs(argv) {
       opts.edge = needVal();
     } else if (a === "--rx-r-term") {
       opts.rxRTerm = parseFloatOpt(a, needVal());
+      opts.hasRxRTerm = true;
     } else if (a === "--rx-v-term") {
       opts.rxVTerm = parseFloatOpt(a, needVal());
+      opts.hasRxVTerm = true;
     } else if (a === "--v-tol") {
       opts.vTol = parseFloatOpt(a, needVal());
     } else if (a === "--i-tol") {
@@ -357,6 +361,14 @@ function main() {
     );
     emitJsonResult(raw, opts, null);
   } else if (cmd === "simulate") {
+    if (opts.hasRxRTerm !== opts.hasRxVTerm) {
+      console.error("--rx-r-term and --rx-v-term must both be provided or both omitted");
+      process.exit(2);
+    }
+    if (opts.hasRxRTerm && opts.rxRTerm <= 0.0) {
+      console.error(`--rx-r-term must be strictly positive, got ${opts.rxRTerm}`);
+      process.exit(2);
+    }
     const bytes = resolveSingleInput(opts, positional);
     const raw = core.simulate_bergeron_bytes_json(
       bytes,

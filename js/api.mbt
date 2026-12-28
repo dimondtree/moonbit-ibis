@@ -74,6 +74,7 @@ pub fn inspect_ibis_bytes_json(ibis_bytes : Bytes) -> String {
         "summary": ToJson::to_json(file.summary()),
         "header": ToJson::to_json(file.header),
         "components": ToJson::to_json(file.components),
+        "model_selectors": ToJson::to_json(file.model_selectors),
       }
   }
   out.stringify()
@@ -115,19 +116,21 @@ pub fn audit_ibis_bytes_json(
   let out : Json = match @ibis.parse_ibis_bytes(ibis_bytes, check_pin_refs~) {
     Err(e) => error_envelope(e)
     Ok(file) => {
+      if vt_tol_pct.is_nan() || vt_tol_pct.is_inf() || vt_tol_pct <= 0.0 {
+        return error_envelope(
+          InvalidParameter("vt_tol_pct must be finite and > 0"),
+        ).stringify()
+      }
+      if vt_tol_mv.is_nan() || vt_tol_mv.is_inf() || vt_tol_mv < 0.0 {
+        return error_envelope(
+          InvalidParameter("vt_tol_mv must be finite and >= 0"),
+        ).stringify()
+      }
       let base = @ibis.AuditConfig::default()
       let cfg : @ibis.AuditConfig = {
         ..base,
-        vt_endpoint_error_pct: if vt_tol_pct > 0.0 {
-          vt_tol_pct
-        } else {
-          base.vt_endpoint_error_pct
-        },
-        vt_endpoint_abs_tol_v: if vt_tol_mv >= 0.0 {
-          vt_tol_mv * 1.0e-3
-        } else {
-          base.vt_endpoint_abs_tol_v
-        },
+        vt_endpoint_error_pct: vt_tol_pct,
+        vt_endpoint_abs_tol_v: vt_tol_mv * 1.0e-3,
         strict_sweep_coverage: strict_sweep,
       }
       let cert = @ibis.audit_ibis(file, config=cfg)
@@ -247,6 +250,15 @@ pub fn simulate_bergeron_bytes_json(
             Err(e) => error_envelope(e)
             Ok(edge) => {
               let td_s = td_ns * 1.0e-9
+              if rx_r_term_ohm.is_nan() ||
+                rx_r_term_ohm.is_inf() ||
+                rx_r_term_ohm < 0.0 {
+                return error_envelope(
+                  InvalidParameter(
+                    "rx_r_term_ohm must be finite and >= 0 (0 = unterminated)",
+                  ),
+                ).stringify()
+              }
               let rx_rt : Double? = if rx_r_term_ohm > 0.0 {
                 Some(rx_r_term_ohm)
               } else {

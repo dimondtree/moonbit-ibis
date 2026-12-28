@@ -55,6 +55,10 @@ pub fn model_pullup_ref(IbisModel, Corner) -> Double
 
 pub fn model_supply_voltage(IbisModel, Corner) -> Double
 
+pub fn model_vinh_at(IbisModel, Corner) -> Double?
+
+pub fn model_vinl_at(IbisModel, Corner) -> Double?
+
 pub fn parse_ibis(String, check_pin_refs? : Bool) -> Result[IbisFile, IbisError]
 
 pub fn parse_ibis_bytes(Bytes, check_pin_refs? : Bool) -> Result[IbisFile, IbisError]
@@ -156,6 +160,10 @@ pub(all) struct BergeronResult {
   final_residual_v : Double
   vinl_v : Double?
   vinh_v : Double?
+  spec_overshoot_high_limit_v : Double?
+  spec_overshoot_low_limit_v : Double?
+  spec_overshoot_high_violation : Bool
+  spec_overshoot_low_violation : Bool
   bounces : Array[BergeronBounce]
 }
 
@@ -186,8 +194,8 @@ pub(all) struct DcOperatingPoint {
 pub(all) struct DiffPinEntry {
   pin_name : String
   inv_pin : String
-  vdiff : Double
-  tdelay_typ : Double
+  vdiff : Double?
+  tdelay_typ : Double?
   tdelay_min : Double?
   tdelay_max : Double?
 }
@@ -268,10 +276,12 @@ pub(all) enum IbisError {
 pub(all) struct IbisFile {
   header : IbisHeader
   components : Array[IbisComponent]
+  model_selectors : Array[ModelSelector]
   models : Array[IbisModel]
 }
 pub fn IbisFile::find_component(Self, String) -> IbisComponent?
 pub fn IbisFile::find_model(Self, String) -> IbisModel?
+pub fn IbisFile::find_model_selector(Self, String) -> ModelSelector?
 pub fn IbisFile::summary(Self) -> IbisFileSummary
 
 #derive(Eq, @debug.Debug, @json.ToJson)
@@ -283,6 +293,8 @@ pub(all) struct IbisFileSummary {
   component_count : Int32
   total_pins : Int32
   total_diff_pins : Int32
+  model_selector_count : Int32
+  model_selector_names : Array[String]
   model_count : Int32
   model_names : Array[String]
   total_iv_points : Int32
@@ -316,6 +328,11 @@ pub(all) struct IbisModel {
   rref : Double?
   vref : Double?
   c_comp : Triplet
+  c_comp_pullup : Triplet?
+  c_comp_pulldown : Triplet?
+  c_comp_power_clamp : Triplet?
+  c_comp_gnd_clamp : Triplet?
+  model_spec : ModelSpec?
   temperature_range : Triplet?
   voltage_range : Triplet?
   pullup_reference : Triplet?
@@ -366,6 +383,37 @@ pub(all) struct ModelDiffEntry {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelSelector {
+  name : String
+  entries : Array[ModelSelectorEntry]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelSelectorEntry {
+  model_name : String
+  description : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelSpec {
+  vinl : Triplet?
+  vinh : Triplet?
+  vmeas : Triplet?
+  vref : Triplet?
+  cref : Triplet?
+  rref : Triplet?
+  s_overshoot_high : Triplet?
+  s_overshoot_low : Triplet?
+  d_overshoot_high : Triplet?
+  d_overshoot_low : Triplet?
+  d_overshoot_time : Triplet?
+  pulse_high : Triplet?
+  pulse_low : Triplet?
+  pulse_time : Triplet?
+}
+pub fn ModelSpec::empty() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum ModelType {
   Input
   Output
@@ -374,12 +422,21 @@ pub(all) enum ModelType {
   OpenDrain
   OpenSink
   OpenSource
+  IOOpenDrain
+  IOOpenSink
+  IOOpenSource
+  InputEcl
+  OutputEcl
+  IOEcl
+  ThreeStateEcl
   Terminator
 }
 pub fn ModelType::from_ibis_string(String, Int32) -> Result[Self, IbisError]
 pub fn ModelType::has_pulldown(Self) -> Bool
 pub fn ModelType::has_pullup(Self) -> Bool
 pub fn ModelType::is_driver(Self) -> Bool
+pub fn ModelType::is_open_drain(Self) -> Bool
+pub fn ModelType::is_open_source(Self) -> Bool
 pub fn ModelType::is_receiver(Self) -> Bool
 pub fn ModelType::to_ibis_string(Self) -> String
 

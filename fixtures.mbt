@@ -2,8 +2,8 @@
 /// List all built-in original IBIS fixture names.
 pub fn available_fixtures() -> Array[String] {
   [
-    "cmos33_io", "cmos33_io_si_twin", "sstl18_fast", "i2c_opendrain", "defect_vt_mismatch",
-    "defect_nonmonotonic",
+    "cmos33_io", "cmos33_io_si_twin", "sstl18_fast", "i2c_opendrain", "ddr3_selector",
+    "defect_vt_mismatch", "defect_nonmonotonic",
   ]
 }
 
@@ -289,6 +289,11 @@ fn build_cmos33_file(
     rref: Some(50.0),
     vref: Some(0.0),
     c_comp: { typ: 3.2e-12, min: Some(2.4e-12), max: Some(4.2e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
     temperature_range: Some({ typ: 25.0, min: Some(125.0), max: Some(0.0), }),
     voltage_range: Some({ typ: 3.3, min: Some(3.0), max: Some(3.6), }),
     pullup_reference: None,
@@ -416,6 +421,11 @@ fn build_cmos33_file(
     rref: None,
     vref: None,
     c_comp: { typ: 2.1e-12, min: Some(1.6e-12), max: Some(2.8e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
     temperature_range: Some({ typ: 25.0, min: Some(125.0), max: Some(0.0), }),
     voltage_range: Some({ typ: 3.3, min: Some(3.0), max: Some(3.6), }),
     pullup_reference: None,
@@ -518,14 +528,15 @@ fn build_cmos33_file(
           {
             pin_name: "B1",
             inv_pin: "B2",
-            vdiff: 0.2,
-            tdelay_typ: 15.0e-12,
+            vdiff: Some(0.2),
+            tdelay_typ: Some(15.0e-12),
             tdelay_min: Some(10.0e-12),
             tdelay_max: Some(25.0e-12),
           },
         ],
       },
     ],
+    model_selectors: [],
     models: [cmos_io, cmos_in],
   })
 }
@@ -577,6 +588,11 @@ fn build_sstl18_file() -> Result[IbisFile, IbisError] {
     rref: Some(50.0),
     vref: Some(0.9),
     c_comp: { typ: 1.8e-12, min: Some(1.3e-12), max: Some(2.4e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
     temperature_range: Some({ typ: 25.0, min: Some(105.0), max: Some(0.0), }),
     voltage_range: Some({ typ: 1.8, min: Some(1.7), max: Some(1.9), }),
     pullup_reference: None,
@@ -662,6 +678,11 @@ fn build_sstl18_file() -> Result[IbisFile, IbisError] {
     rref: None,
     vref: None,
     c_comp: { typ: 1.5e-12, min: Some(1.1e-12), max: Some(2.0e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
     temperature_range: Some({ typ: 25.0, min: Some(105.0), max: Some(0.0), }),
     voltage_range: Some({ typ: 1.8, min: Some(1.7), max: Some(1.9), }),
     pullup_reference: None,
@@ -737,6 +758,7 @@ fn build_sstl18_file() -> Result[IbisFile, IbisError] {
         diff_pins: [],
       },
     ],
+    model_selectors: [],
     models: [drv, rx],
   })
 }
@@ -772,6 +794,11 @@ fn build_i2c_opendrain_file() -> Result[IbisFile, IbisError] {
     rref: Some(1000.0),
     vref: Some(3.3),
     c_comp: { typ: 4.5e-12, min: Some(3.2e-12), max: Some(6.0e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
     temperature_range: Some({ typ: 25.0, min: Some(85.0), max: Some(-40.0), }),
     voltage_range: Some({ typ: 3.3, min: Some(3.0), max: Some(3.6), }),
     pullup_reference: None,
@@ -905,7 +932,450 @@ fn build_i2c_opendrain_file() -> Result[IbisFile, IbisError] {
         diff_pins: [],
       },
     ],
+    model_selectors: [],
     models: [od],
+  })
+}
+
+///|
+fn build_ddr3_selector_file() -> Result[IbisFile, IbisError] {
+  let vs : Array[Double] = [
+    -1.5, -1.0, -0.5, -0.2, 0.0, 0.2, 0.4, 0.75, 1.1, 1.5, 2.25, 3.0,
+  ]
+  let pd40 = make_iv_points(
+    vs,
+    fn(v) { mos_current(v, 0.028, 0.90, 0.004) },
+    fn(v) { mos_current(v, 0.022, 0.95, 0.003) },
+    fn(v) { mos_current(v, 0.036, 0.85, 0.005) },
+  )
+  let pu40 = make_iv_points(
+    vs,
+    fn(v) { -mos_current(v, 0.028, 0.90, 0.004) },
+    fn(v) { -mos_current(v, 0.022, 0.95, 0.003) },
+    fn(v) { -mos_current(v, 0.036, 0.85, 0.005) },
+  )
+  let pd60 = make_iv_points(
+    vs,
+    fn(v) { mos_current(v, 0.019, 0.92, 0.0028) },
+    fn(v) { mos_current(v, 0.015, 0.96, 0.0022) },
+    fn(v) { mos_current(v, 0.024, 0.88, 0.0035) },
+  )
+  let pu60 = make_iv_points(
+    vs,
+    fn(v) { -mos_current(v, 0.019, 0.92, 0.0028) },
+    fn(v) { -mos_current(v, 0.015, 0.96, 0.0022) },
+    fn(v) { -mos_current(v, 0.024, 0.88, 0.0035) },
+  )
+  let gc_vs : Array[Double] = [-1.5, -1.1, -0.8, -0.55, -0.4, 0.0, 0.75, 1.5]
+  let gc_pts = make_iv_points(
+    gc_vs,
+    fn(v) { -clamp_diode_mag(v, 0.48, 0.070, 0.035) },
+    fn(v) { -clamp_diode_mag(v, 0.52, 0.055, 0.025) },
+    fn(v) { -clamp_diode_mag(v, 0.44, 0.090, 0.045) },
+  )
+  let pc_vs : Array[Double] = [-1.5, -1.1, -0.8, -0.55, -0.4, -0.2, 0.0]
+  let pc_pts = make_iv_points(
+    pc_vs,
+    fn(v) { clamp_diode_mag(v, 0.48, 0.070, 0.035) },
+    fn(v) { clamp_diode_mag(v, 0.52, 0.055, 0.025) },
+    fn(v) { clamp_diode_mag(v, 0.44, 0.090, 0.045) },
+  )
+
+  let spec_ddr3 : ModelSpec = {
+    vinl: Some({ typ: 0.65, min: Some(0.61), max: Some(0.69), }),
+    vinh: Some({ typ: 0.85, min: Some(0.81), max: Some(0.89), }),
+    vmeas: Some({ typ: 0.75, min: Some(0.7125), max: Some(0.7875), }),
+    vref: Some({ typ: 0.75, min: Some(0.7125), max: Some(0.7875), }),
+    cref: Some({ typ: 2.5e-12, min: Some(2.0e-12), max: Some(3.0e-12), }),
+    rref: Some({ typ: 50.0, min: Some(45.0), max: Some(55.0), }),
+    s_overshoot_high: Some({ typ: 1.90, min: Some(1.825), max: Some(1.975), }),
+    s_overshoot_low: Some({ typ: -0.40, min: Some(-0.40), max: Some(-0.40), }),
+    d_overshoot_high: Some({ typ: 2.30, min: Some(2.20), max: Some(2.40), }),
+    d_overshoot_low: Some({ typ: -0.80, min: Some(-0.80), max: Some(-0.80), }),
+    d_overshoot_time: Some({
+      typ: 0.5e-9,
+      min: Some(0.4e-9),
+      max: Some(0.6e-9),
+    }),
+    pulse_high: None,
+    pulse_low: None,
+    pulse_time: None,
+  }
+
+  let base40 : IbisModel = {
+    name: "DDR3_DQ_40OHM",
+    model_type: IO,
+    polarity: Some(NonInverting),
+    enable: Some(ActiveHigh),
+    vinl: Some(0.65),
+    vinh: Some(0.85),
+    vmeas: Some(0.75),
+    cref: Some(2.5e-12),
+    rref: Some(50.0),
+    vref: Some(0.75),
+    c_comp: { typ: 1.6e-12, min: Some(1.2e-12), max: Some(2.1e-12), },
+    c_comp_pullup: Some({
+      typ: 0.5e-12,
+      min: Some(0.38e-12),
+      max: Some(0.65e-12),
+    }),
+    c_comp_pulldown: Some({
+      typ: 0.5e-12,
+      min: Some(0.38e-12),
+      max: Some(0.65e-12),
+    }),
+    c_comp_power_clamp: Some({
+      typ: 0.3e-12,
+      min: Some(0.22e-12),
+      max: Some(0.40e-12),
+    }),
+    c_comp_gnd_clamp: Some({
+      typ: 0.3e-12,
+      min: Some(0.22e-12),
+      max: Some(0.40e-12),
+    }),
+    model_spec: Some(spec_ddr3),
+    temperature_range: Some({ typ: 25.0, min: Some(95.0), max: Some(0.0), }),
+    voltage_range: Some({ typ: 1.5, min: Some(1.425), max: Some(1.575), }),
+    pullup_reference: None,
+    pulldown_reference: None,
+    power_clamp_reference: None,
+    gnd_clamp_reference: None,
+    pulldown: pd40,
+    pullup: pu40,
+    gnd_clamp: gc_pts,
+    power_clamp: pc_pts,
+    ramp: None,
+    rising_waveforms: [],
+    falling_waveforms: [],
+  }
+  let rw40 = match
+    synthesize_waveform(
+      base40,
+      Rising,
+      50.0,
+      0.75,
+      0.7125,
+      0.7875,
+      1.2e-9,
+      0.42e-9,
+      0.54e-9,
+      0.32e-9,
+      0.34e-9,
+      0.46e-9,
+      0.24e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw40 = match
+    synthesize_waveform(
+      base40,
+      Falling,
+      50.0,
+      0.75,
+      0.7125,
+      0.7875,
+      1.2e-9,
+      0.40e-9,
+      0.52e-9,
+      0.30e-9,
+      0.32e-9,
+      0.44e-9,
+      0.22e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let r40_r = match build_ramp_triplet(rw40, "DDR3_DQ_40OHM rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let r40_f = match build_ramp_triplet(fw40, "DDR3_DQ_40OHM falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let m40 : IbisModel = {
+    ..base40,
+    ramp: Some({
+      dv_dt_r: Some(r40_r),
+      dv_dt_f: Some(r40_f),
+      r_load: Some(50.0),
+    }),
+    rising_waveforms: [rw40],
+    falling_waveforms: [fw40],
+  }
+
+  let base60 : IbisModel = {
+    ..base40,
+    name: "DDR3_DQ_60OHM",
+    pulldown: pd60,
+    pullup: pu60,
+  }
+  let rw60 = match
+    synthesize_waveform(
+      base60,
+      Rising,
+      50.0,
+      0.75,
+      0.7125,
+      0.7875,
+      1.4e-9,
+      0.50e-9,
+      0.64e-9,
+      0.38e-9,
+      0.40e-9,
+      0.52e-9,
+      0.30e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw60 = match
+    synthesize_waveform(
+      base60,
+      Falling,
+      50.0,
+      0.75,
+      0.7125,
+      0.7875,
+      1.4e-9,
+      0.48e-9,
+      0.62e-9,
+      0.36e-9,
+      0.38e-9,
+      0.50e-9,
+      0.28e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let r60_r = match build_ramp_triplet(rw60, "DDR3_DQ_60OHM rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let r60_f = match build_ramp_triplet(fw60, "DDR3_DQ_60OHM falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let m60 : IbisModel = {
+    ..base60,
+    ramp: Some({
+      dv_dt_r: Some(r60_r),
+      dv_dt_f: Some(r60_f),
+      r_load: Some(50.0),
+    }),
+    rising_waveforms: [rw60],
+    falling_waveforms: [fw60],
+  }
+
+  let base_smbus : IbisModel = {
+    name: "SMBUS_IO",
+    model_type: IOOpenDrain,
+    polarity: Some(NonInverting),
+    enable: None,
+    vinl: Some(0.45),
+    vinh: Some(1.05),
+    vmeas: Some(0.75),
+    cref: Some(8.0e-12),
+    rref: Some(1000.0),
+    vref: Some(1.5),
+    c_comp: { typ: 3.0e-12, min: Some(2.2e-12), max: Some(4.0e-12), },
+    c_comp_pullup: None,
+    c_comp_pulldown: None,
+    c_comp_power_clamp: None,
+    c_comp_gnd_clamp: None,
+    model_spec: None,
+    temperature_range: Some({ typ: 25.0, min: Some(95.0), max: Some(0.0), }),
+    voltage_range: Some({ typ: 1.5, min: Some(1.425), max: Some(1.575), }),
+    pullup_reference: None,
+    pulldown_reference: None,
+    power_clamp_reference: None,
+    gnd_clamp_reference: None,
+    pulldown: pd60,
+    pullup: [],
+    gnd_clamp: gc_pts,
+    power_clamp: [],
+    ramp: None,
+    rising_waveforms: [],
+    falling_waveforms: [],
+  }
+  let rw_sm = match
+    synthesize_waveform(
+      base_smbus,
+      Rising,
+      1000.0,
+      1.5,
+      1.425,
+      1.575,
+      20.0e-9,
+      8.0e-9,
+      10.5e-9,
+      6.0e-9,
+      6.5e-9,
+      9.0e-9,
+      4.8e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let fw_sm = match
+    synthesize_waveform(
+      base_smbus,
+      Falling,
+      1000.0,
+      1.5,
+      1.425,
+      1.575,
+      10.0e-9,
+      4.0e-9,
+      5.2e-9,
+      3.0e-9,
+      3.2e-9,
+      4.4e-9,
+      2.2e-9,
+    ) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let rsm_r = match build_ramp_triplet(rw_sm, "SMBUS_IO rising") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let rsm_f = match build_ramp_triplet(fw_sm, "SMBUS_IO falling") {
+    Ok(rt) => rt
+    Err(e) => return Err(e)
+  }
+  let m_smbus : IbisModel = {
+    ..base_smbus,
+    ramp: Some({
+      dv_dt_r: Some(rsm_r),
+      dv_dt_f: Some(rsm_f),
+      r_load: Some(1000.0),
+    }),
+    rising_waveforms: [rw_sm],
+    falling_waveforms: [fw_sm],
+  }
+
+  Ok({
+    header: {
+      ibis_ver: "5.1",
+      comment_char: '|',
+      file_name: "ddr3_selector.ibs",
+      file_rev: "1.0",
+      date: Some("2026-12-28"),
+      source: Some(
+        "MoonBit IBIS Clean-Room Synthetic DDR3 Programmable Bank Model",
+      ),
+      notes: [
+        "IBIS v5.1 programmable DDR3 1.5V I/O bank exercising [Model Selector], [Model Spec], split C_comp_*, differential output NA vdiff, and I/O_open_drain.",
+      ],
+      disclaimer: ["Synthetic model for Signal Integrity verification."],
+      copyright: Some("Copyright 2026 MoonBit IBIS Contributors"),
+    },
+    components: [
+      {
+        name: "MP15_DDR3_BANK",
+        manufacturer: "MoonBit Semiconductor (Synthetic)",
+        package_spec: {
+          r_pkg: { typ: 0.09, min: Some(0.06), max: Some(0.13), },
+          l_pkg: { typ: 1.4e-9, min: Some(0.95e-9), max: Some(2.0e-9), },
+          c_pkg: { typ: 0.48e-12, min: Some(0.32e-12), max: Some(0.72e-12), },
+        },
+        pins: [
+          {
+            pin_name: "A1",
+            signal_name: "DQ0",
+            model_name: "DDR3_DQ_SEL",
+            r_pin: Some(0.08),
+            l_pin: Some(1.2e-9),
+            c_pin: Some(0.45e-12),
+          },
+          {
+            pin_name: "A2",
+            signal_name: "DQ1",
+            model_name: "DDR3_DQ_SEL",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "B1",
+            signal_name: "DQS_P",
+            model_name: "DDR3_DQ_40OHM",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "B2",
+            signal_name: "DQS_N",
+            model_name: "DDR3_DQ_40OHM",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "C1",
+            signal_name: "SMBUS_SDA",
+            model_name: "SMBUS_IO",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "D1",
+            signal_name: "VDDQ",
+            model_name: "POWER",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "D2",
+            signal_name: "VSSQ",
+            model_name: "GND",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+          {
+            pin_name: "D3",
+            signal_name: "RFU",
+            model_name: "NC",
+            r_pin: None,
+            l_pin: None,
+            c_pin: None,
+          },
+        ],
+        diff_pins: [
+          {
+            pin_name: "B1",
+            inv_pin: "B2",
+            vdiff: None,
+            tdelay_typ: Some(8.0e-12),
+            tdelay_min: Some(5.0e-12),
+            tdelay_max: Some(14.0e-12),
+          },
+        ],
+      },
+    ],
+    model_selectors: [
+      {
+        name: "DDR3_DQ_SEL",
+        entries: [
+          {
+            model_name: "DDR3_DQ_40OHM",
+            description: "DDR3 1.5V 40-ohm strong drive strength",
+          },
+          {
+            model_name: "DDR3_DQ_60OHM",
+            description: "DDR3 1.5V 60-ohm nominal drive strength",
+          },
+        ],
+      },
+    ],
+    models: [m40, m60, m_smbus],
   })
 }
 
@@ -1027,9 +1497,9 @@ fn format_ibis_si_twin(file : IbisFile) -> String {
           "  " +
           dp.inv_pin +
           "  " +
-          fmt_scaled_si(dp.vdiff, 3, "mV") +
+          fmt_opt_si(dp.vdiff, 3, "mV") +
           "  " +
-          fmt_scaled_si(dp.tdelay_typ, 12, "ps") +
+          fmt_opt_si(dp.tdelay_typ, 12, "ps") +
           "  " +
           fmt_opt_si(dp.tdelay_min, 12, "ps") +
           "  " +
@@ -1244,6 +1714,11 @@ pub fn builtin_fixture_text(name : String) -> Result[String, IbisError] {
         Ok(f) => Ok(format_ibis(f))
         Err(e) => Err(e)
       }
+    "ddr3_selector" =>
+      match build_ddr3_selector_file() {
+        Ok(f) => Ok(format_ibis(f))
+        Err(e) => Err(e)
+      }
     "defect_vt_mismatch" =>
       match build_cmos33_file("defect_vt_mismatch.ibs", 0.35, false) {
         Ok(f) => Ok(format_ibis(f))
@@ -1259,7 +1734,7 @@ pub fn builtin_fixture_text(name : String) -> Result[String, IbisError] {
         InvalidParameter(
           "Unknown built-in fixture '" +
           name +
-          "' (available: cmos33_io, cmos33_io_si_twin, sstl18_fast, i2c_opendrain, defect_vt_mismatch, defect_nonmonotonic)",
+          "' (available: cmos33_io, cmos33_io_si_twin, sstl18_fast, i2c_opendrain, ddr3_selector, defect_vt_mismatch, defect_nonmonotonic)",
         ),
       )
   }

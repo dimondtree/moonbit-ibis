@@ -88,7 +88,7 @@ pub fn SwitchingEdge::parse(s : String) -> Result[SwitchingEdge, IbisError] {
 }
 
 ///|
-/// Standard ANSI/EIA-656 `Model_type` categories.
+/// Standard ANSI/EIA-656 v3.2 / v4.2 / v5.1 `Model_type` categories (all 15 behavioral buffer types).
 #derive(Debug, Eq, ToJson)
 pub(all) enum ModelType {
   Input
@@ -98,6 +98,13 @@ pub(all) enum ModelType {
   OpenDrain
   OpenSink
   OpenSource
+  IOOpenDrain
+  IOOpenSink
+  IOOpenSource
+  InputEcl
+  OutputEcl
+  IOEcl
+  ThreeStateEcl
   Terminator
 }
 
@@ -112,6 +119,13 @@ pub fn ModelType::to_ibis_string(self : ModelType) -> String {
     OpenDrain => "Open_drain"
     OpenSink => "Open_sink"
     OpenSource => "Open_source"
+    IOOpenDrain => "I/O_open_drain"
+    IOOpenSink => "I/O_open_sink"
+    IOOpenSource => "I/O_open_source"
+    InputEcl => "Input_ECL"
+    OutputEcl => "Output_ECL"
+    IOEcl => "I/O_ECL"
+    ThreeStateEcl => "3-state_ECL"
     Terminator => "Terminator"
   }
 }
@@ -130,6 +144,13 @@ pub fn ModelType::from_ibis_string(
     "open_drain" => Ok(OpenDrain)
     "open_sink" => Ok(OpenSink)
     "open_source" => Ok(OpenSource)
+    "i/o_open_drain" => Ok(IOOpenDrain)
+    "i/o_open_sink" => Ok(IOOpenSink)
+    "i/o_open_source" => Ok(IOOpenSource)
+    "input_ecl" => Ok(InputEcl)
+    "output_ecl" => Ok(OutputEcl)
+    "i/o_ecl" => Ok(IOEcl)
+    "3-state_ecl" => Ok(ThreeStateEcl)
     "terminator" => Ok(Terminator)
     _ => Err(SyntaxError(line, "Unsupported or invalid Model_type '" + s + "'"))
   }
@@ -139,8 +160,19 @@ pub fn ModelType::from_ibis_string(
 /// Whether this model type has active driving capability.
 pub fn ModelType::is_driver(self : ModelType) -> Bool {
   match self {
-    Input | Terminator => false
-    Output | IO | ThreeState | OpenDrain | OpenSink | OpenSource => true
+    Input | InputEcl | Terminator => false
+    Output
+    | IO
+    | ThreeState
+    | OpenDrain
+    | OpenSink
+    | OpenSource
+    | IOOpenDrain
+    | IOOpenSink
+    | IOOpenSource
+    | OutputEcl
+    | IOEcl
+    | ThreeStateEcl => true
   }
 }
 
@@ -148,8 +180,17 @@ pub fn ModelType::is_driver(self : ModelType) -> Bool {
 /// Whether this model type normally includes a `[Pulldown]` I-V table.
 pub fn ModelType::has_pulldown(self : ModelType) -> Bool {
   match self {
-    Output | IO | ThreeState | OpenDrain | OpenSink => true
-    Input | OpenSource | Terminator => false
+    Output
+    | IO
+    | ThreeState
+    | OpenDrain
+    | OpenSink
+    | IOOpenDrain
+    | IOOpenSink
+    | OutputEcl
+    | IOEcl
+    | ThreeStateEcl => true
+    Input | InputEcl | OpenSource | IOOpenSource | Terminator => false
   }
 }
 
@@ -157,8 +198,39 @@ pub fn ModelType::has_pulldown(self : ModelType) -> Bool {
 /// Whether this model type normally includes a `[Pullup]` I-V table.
 pub fn ModelType::has_pullup(self : ModelType) -> Bool {
   match self {
-    Output | IO | ThreeState | OpenSource => true
-    Input | OpenDrain | OpenSink | Terminator => false
+    Output
+    | IO
+    | ThreeState
+    | OpenSource
+    | IOOpenSource
+    | OutputEcl
+    | IOEcl
+    | ThreeStateEcl => true
+    Input
+    | InputEcl
+    | OpenDrain
+    | OpenSink
+    | IOOpenDrain
+    | IOOpenSink
+    | Terminator => false
+  }
+}
+
+///|
+/// Whether this model type is an open-drain / open-sink driver requiring external pull-up termination.
+pub fn ModelType::is_open_drain(self : ModelType) -> Bool {
+  match self {
+    OpenDrain | OpenSink | IOOpenDrain | IOOpenSink => true
+    _ => false
+  }
+}
+
+///|
+/// Whether this model type is an open-source driver requiring external pull-down termination.
+pub fn ModelType::is_open_source(self : ModelType) -> Bool {
+  match self {
+    OpenSource | IOOpenSource => true
+    _ => false
   }
 }
 
@@ -166,9 +238,16 @@ pub fn ModelType::has_pullup(self : ModelType) -> Bool {
 /// Whether this model type includes receiver input threshold semantics.
 pub fn ModelType::is_receiver(self : ModelType) -> Bool {
   match self {
-    Input | IO => true
-    Output | ThreeState | OpenDrain | OpenSink | OpenSource | Terminator =>
-      false
+    Input | IO | IOOpenDrain | IOOpenSink | IOOpenSource | InputEcl | IOEcl =>
+      true
+    Output
+    | ThreeState
+    | OpenDrain
+    | OpenSink
+    | OpenSource
+    | OutputEcl
+    | ThreeStateEcl
+    | Terminator => false
   }
 }
 
@@ -447,15 +526,72 @@ pub(all) struct PinEntry {
 }
 
 ///|
-/// Component `[Diff Pin]` differential pin-pair row.
+/// Component `[Diff Pin]` differential pin-pair row (`vdiff` and `tdelay_typ` may be `NA` for outputs).
 #derive(Debug, Eq, ToJson)
 pub(all) struct DiffPinEntry {
   pin_name : String
   inv_pin : String
-  vdiff : Double
-  tdelay_typ : Double
+  vdiff : Double?
+  tdelay_typ : Double?
   tdelay_min : Double?
   tdelay_max : Double?
+}
+
+///|
+/// Single programmable buffer option inside a `[Model Selector]` block.
+#derive(Debug, Eq, ToJson)
+pub(all) struct ModelSelectorEntry {
+  model_name : String
+  description : String
+}
+
+///|
+/// ANSI/EIA-656 `[Model Selector]` block allowing a pin to choose among multiple `[Model]` buffers.
+#derive(Debug, Eq, ToJson)
+pub(all) struct ModelSelector {
+  name : String
+  entries : Array[ModelSelectorEntry]
+}
+
+///|
+/// ANSI/EIA-656 `[Model Spec]` three-corner receiver threshold and overshoot/undershoot specification limits.
+#derive(Debug, Eq, ToJson)
+pub(all) struct ModelSpec {
+  vinl : Triplet?
+  vinh : Triplet?
+  vmeas : Triplet?
+  vref : Triplet?
+  cref : Triplet?
+  rref : Triplet?
+  s_overshoot_high : Triplet?
+  s_overshoot_low : Triplet?
+  d_overshoot_high : Triplet?
+  d_overshoot_low : Triplet?
+  d_overshoot_time : Triplet?
+  pulse_high : Triplet?
+  pulse_low : Triplet?
+  pulse_time : Triplet?
+}
+
+///|
+/// Construct an empty `ModelSpec` with all optional limits set to `None`.
+pub fn ModelSpec::empty() -> ModelSpec {
+  {
+    vinl: None,
+    vinh: None,
+    vmeas: None,
+    vref: None,
+    cref: None,
+    rref: None,
+    s_overshoot_high: None,
+    s_overshoot_low: None,
+    d_overshoot_high: None,
+    d_overshoot_low: None,
+    d_overshoot_time: None,
+    pulse_high: None,
+    pulse_low: None,
+    pulse_time: None,
+  }
 }
 
 ///|
@@ -484,6 +620,11 @@ pub(all) struct IbisModel {
   rref : Double?
   vref : Double?
   c_comp : Triplet
+  c_comp_pullup : Triplet?
+  c_comp_pulldown : Triplet?
+  c_comp_power_clamp : Triplet?
+  c_comp_gnd_clamp : Triplet?
+  model_spec : ModelSpec?
   temperature_range : Triplet?
   voltage_range : Triplet?
   pullup_reference : Triplet?
@@ -520,15 +661,30 @@ pub(all) struct IbisHeader {
 pub(all) struct IbisFile {
   header : IbisHeader
   components : Array[IbisComponent]
+  model_selectors : Array[ModelSelector]
   models : Array[IbisModel]
 }
 
 ///|
-/// Look up a `[Model]` by exact name (or case-sensitive match per IBIS spec).
+/// Look up a `[Model]` by exact name (case-sensitive match per IBIS spec).
 pub fn IbisFile::find_model(self : IbisFile, name : String) -> IbisModel? {
   for m in self.models {
     if m.name == name {
       return Some(m)
+    }
+  }
+  None
+}
+
+///|
+/// Look up a `[Model Selector]` by exact name.
+pub fn IbisFile::find_model_selector(
+  self : IbisFile,
+  name : String,
+) -> ModelSelector? {
+  for ms in self.model_selectors {
+    if ms.name == name {
+      return Some(ms)
     }
   }
   None
@@ -559,6 +715,8 @@ pub(all) struct IbisFileSummary {
   component_count : Int32
   total_pins : Int32
   total_diff_pins : Int32
+  model_selector_count : Int32
+  model_selector_names : Array[String]
   model_count : Int32
   model_names : Array[String]
   total_iv_points : Int32
@@ -574,6 +732,10 @@ pub fn IbisFile::summary(self : IbisFile) -> IbisFileSummary {
   for c in self.components {
     total_pins = total_pins + c.pins.length()
     total_diff_pins = total_diff_pins + c.diff_pins.length()
+  }
+  let model_selector_names : Array[String] = []
+  for ms in self.model_selectors {
+    model_selector_names.push(ms.name)
   }
   let model_names : Array[String] = []
   let mut total_iv = 0
@@ -604,6 +766,8 @@ pub fn IbisFile::summary(self : IbisFile) -> IbisFileSummary {
     component_count: self.components.length(),
     total_pins,
     total_diff_pins,
+    model_selector_count: self.model_selectors.length(),
+    model_selector_names,
     model_count: self.models.length(),
     model_names,
     total_iv_points: total_iv,
@@ -697,6 +861,10 @@ pub(all) struct BergeronResult {
   final_residual_v : Double
   vinl_v : Double?
   vinh_v : Double?
+  spec_overshoot_high_limit_v : Double?
+  spec_overshoot_low_limit_v : Double?
+  spec_overshoot_high_violation : Bool
+  spec_overshoot_low_violation : Bool
   bounces : Array[BergeronBounce]
 }
 

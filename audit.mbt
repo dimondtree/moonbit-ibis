@@ -221,7 +221,8 @@ pub fn audit_ibis(
     for pin in comp.pins {
       pins_checked = pins_checked + 1
       if !is_reserved_pin_model(pin.model_name) &&
-        file.find_model(pin.model_name) is None {
+        file.find_model(pin.model_name) is None &&
+        file.find_model_selector(pin.model_name) is None {
         push_finding(
           Error,
           "PIN_MODEL_REF",
@@ -233,7 +234,7 @@ pub fn audit_ibis(
           pin.pin_name +
           "' (" +
           pin.signal_name +
-          ") references undefined [Model] '" +
+          ") references undefined [Model] or [Model Selector] '" +
           pin.model_name +
           "'",
         )
@@ -261,6 +262,33 @@ pub fn audit_ibis(
           ", " +
           dp.inv_pin +
           ") references undeclared pin(s)",
+        )
+      }
+    }
+  }
+
+  for ms in file.model_selectors {
+    if ms.entries.length() == 0 {
+      push_finding(
+        Error,
+        "MODEL_SELECTOR_EMPTY",
+        ms.name,
+        "all",
+        "[Model Selector] '" + ms.name + "' declares zero models",
+      )
+    }
+    for ent in ms.entries {
+      if file.find_model(ent.model_name) is None {
+        push_finding(
+          Error,
+          "MODEL_SELECTOR_REF",
+          ms.name,
+          "all",
+          "[Model Selector] '" +
+          ms.name +
+          "' references undefined [Model] '" +
+          ent.model_name +
+          "'",
         )
       }
     }
@@ -311,7 +339,7 @@ pub fn audit_ibis(
       )
     }
 
-    // Receiver threshold ordering
+    // Receiver threshold ordering & [Model Spec] overshoot ordering
     match (model.vinl, model.vinh) {
       (Some(vl), Some(vh)) =>
         if vl >= vh {
@@ -328,6 +356,64 @@ pub fn audit_ibis(
           )
         }
       _ => ()
+    }
+    match model.model_spec {
+      Some(ms) =>
+        for corner in Corner::all() {
+          let c_label = corner.label()
+          match (ms.vinl, ms.vinh) {
+            (Some(vl), Some(vh)) =>
+              if vl.at(corner) >= vh.at(corner) {
+                push_finding(
+                  Error,
+                  "MODEL_SPEC_ORDER",
+                  model.name,
+                  c_label,
+                  "[Model Spec] Vinl (" +
+                  vl.at(corner).to_string() +
+                  "V) must be strictly less than Vinh (" +
+                  vh.at(corner).to_string() +
+                  "V)",
+                )
+              }
+            _ => ()
+          }
+          match (ms.s_overshoot_low, ms.s_overshoot_high) {
+            (Some(lo), Some(hi)) =>
+              if lo.at(corner) >= hi.at(corner) {
+                push_finding(
+                  Error,
+                  "MODEL_SPEC_ORDER",
+                  model.name,
+                  c_label,
+                  "[Model Spec] S_overshoot_low (" +
+                  lo.at(corner).to_string() +
+                  "V) must be strictly less than S_overshoot_high (" +
+                  hi.at(corner).to_string() +
+                  "V)",
+                )
+              }
+            _ => ()
+          }
+          match (ms.d_overshoot_low, ms.d_overshoot_high) {
+            (Some(lo), Some(hi)) =>
+              if lo.at(corner) >= hi.at(corner) {
+                push_finding(
+                  Error,
+                  "MODEL_SPEC_ORDER",
+                  model.name,
+                  c_label,
+                  "[Model Spec] D_overshoot_low (" +
+                  lo.at(corner).to_string() +
+                  "V) must be strictly less than D_overshoot_high (" +
+                  hi.at(corner).to_string() +
+                  "V)",
+                )
+              }
+            _ => ()
+          }
+        }
+      None => ()
     }
 
     // Axis strict monotonicity & sweep coverage for each present I-V table
@@ -795,10 +881,25 @@ pub fn diff_ibis(
   z0_ohm~ : Double = 50.0,
   td_s~ : Double = 1.0e-9,
 ) -> Result[IbisDiffReport, IbisError] {
-  if v_tol_v < 0.0 || i_tol_a < 0.0 {
+  if v_tol_v.is_nan() ||
+    v_tol_v.is_inf() ||
+    v_tol_v < 0.0 ||
+    i_tol_a.is_nan() ||
+    i_tol_a.is_inf() ||
+    i_tol_a < 0.0 {
     return Err(
-      InvalidParameter("diff tolerances v_tol_v and i_tol_a must be >= 0"),
+      InvalidParameter(
+        "diff tolerances v_tol_v and i_tol_a must be finite and >= 0",
+      ),
     )
+  }
+  if z0_ohm.is_nan() ||
+    z0_ohm.is_inf() ||
+    z0_ohm <= 0.0 ||
+    td_s.is_nan() ||
+    td_s.is_inf() ||
+    td_s <= 0.0 {
+    return Err(InvalidParameter("diff z0_ohm and td_s must be finite and > 0"))
   }
   let missing_models : Array[String] = []
   let added_models : Array[String] = []
@@ -909,6 +1010,30 @@ pub fn diff_ibis(
 
       // Bergeron reflection overshoot / undershoot comparison for driver models
       if bm.model_type.is_driver() && cm.model_type.is_driver() {
+        let (rx_r_opt, rx_v_opt) : (Double?, Double?) = if bm.model_type.is_open_drain() &&
+          bm.pullup.length() == 0 {
+          let r_pu = match bm.rref {
+            Some(r) => if r > 0.0 { r } else { 1000.0 }
+            None => 1000.0
+          }
+          let v_pu = match bm.vref {
+            Some(v) => v
+            None => vcc
+          }
+          (Some(r_pu), Some(v_pu))
+        } else if bm.model_type.is_open_source() && bm.pulldown.length() == 0 {
+          let r_pd = match bm.rref {
+            Some(r) => if r > 0.0 { r } else { 1000.0 }
+            None => 1000.0
+          }
+          let v_pd = match bm.vref {
+            Some(v) => v
+            None => 0.0
+          }
+          (Some(r_pd), Some(v_pd))
+        } else {
+          (None, None)
+        }
         for edge in [Rising, Falling] {
           let cfg : BergeronConfig = {
             z0_ohm,
@@ -916,8 +1041,8 @@ pub fn diff_ibis(
             bounces: 10,
             edge,
             corner,
-            rx_r_term_ohm: None,
-            rx_v_term_v: None,
+            rx_r_term_ohm: rx_r_opt,
+            rx_v_term_v: rx_v_opt,
             settle_band_v: 0.05,
           }
           let rb = match simulate_bergeron(bm, bm, cfg) {

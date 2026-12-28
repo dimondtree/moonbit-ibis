@@ -1,5 +1,5 @@
 ///|
-/// Deterministic JSONL audit, DC load-line, and Bergeron benchmark suite across all 6 built-in fixtures.
+/// Deterministic JSONL audit, DC load-line, and Bergeron benchmark suite across all 7 built-in fixtures.
 /// Executed identically on JS, Wasm-GC, and Native backends for cross-backend parity verification.
 fn main {
   for name in @ibis.available_fixtures() {

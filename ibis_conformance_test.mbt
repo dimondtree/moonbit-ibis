@@ -198,6 +198,7 @@ test "audit detects clamp sign inversion, zero-crossing offset, ramp discrepancy
       copyright: None,
     },
     components: [],
+    model_selectors: [],
     models: [],
   }
   let empty_cert = @ibis.audit_ibis(empty)

@@ -71,6 +71,7 @@ def main() -> int:
             assert payload["ok"] is True, f"public_consumer ok=False on {target}: {payload}"
             assert payload["roundtrip_exact"] is True
             assert payload["clean_certified"] is True
+            assert payload["ddr_selectors"] == 1
             assert payload["defect_certified"] is False
             assert payload["defect_errors"] >= 3
             assert payload["si_twin_passed"] is True

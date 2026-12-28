@@ -170,8 +170,8 @@ test "[Diff Pin] 4-col and 6-col skew metadata, round-trip, and broken pin rejec
   assert_eq(dps.length(), 2)
   assert_eq(dps[0].pin_name, "1")
   assert_eq(dps[0].inv_pin, "2")
-  assert_eq(dps[0].vdiff, 0.15)
-  assert_eq(dps[0].tdelay_typ, 12.0e-12)
+  assert_eq(dps[0].vdiff, Some(0.15))
+  assert_eq(dps[0].tdelay_typ, Some(12.0e-12))
   assert_eq(dps[0].tdelay_min, Some(8.0e-12))
   assert_eq(dps[0].tdelay_max, Some(22.0e-12))
   assert_eq(dps[1].tdelay_min, None)
@@ -697,4 +697,391 @@ test "waveform fixture with R_dut, C_fixture, L_fixture, L_dut, C_dut parses and
   assert_true(cert.certified)
   assert_eq(cert.error_count, 0)
   assert_true(cert.max_vt_endpoint_err_v < 1.0e-12)
+}
+
+///|
+test "ddr3_selector fixture parses, round-trips losslessly, certifies cleanly, and reports selector summary" {
+  let ddr = @ibis.load_builtin_fixture("ddr3_selector").unwrap()
+  assert_eq(@ibis.parse_ibis(@ibis.format_ibis(ddr)).unwrap(), ddr)
+
+  let sum = ddr.summary()
+  assert_eq(sum.ibis_ver, "5.1")
+  assert_eq(sum.total_pins, 8)
+  assert_eq(sum.total_diff_pins, 1)
+  assert_eq(sum.model_selector_count, 1)
+  assert_eq(sum.model_selector_names, ["DDR3_DQ_SEL"])
+  assert_eq(sum.model_count, 3)
+
+  let sel = ddr.find_model_selector("DDR3_DQ_SEL").unwrap()
+  assert_eq(sel.entries.length(), 2)
+  assert_eq(sel.entries[0].model_name, "DDR3_DQ_40OHM")
+  assert_eq(sel.entries[1].model_name, "DDR3_DQ_60OHM")
+  assert_true(ddr.find_model_selector("NO_SUCH_SEL") is None)
+
+  // Output diff pin carries vdiff = None (NA) and valid skew triplet
+  let dp = ddr.components[0].diff_pins[0]
+  assert_eq(dp.vdiff, None)
+  assert_eq(dp.tdelay_typ, Some(8.0e-12))
+
+  // Split C_comp_* and [Model Spec] preserved
+  let m40 = ddr.find_model("DDR3_DQ_40OHM").unwrap()
+  assert_true(m40.c_comp_pullup is Some(_))
+  assert_true(m40.c_comp_pulldown is Some(_))
+  assert_true(m40.c_comp_power_clamp is Some(_))
+  assert_true(m40.c_comp_gnd_clamp is Some(_))
+  assert_true(m40.model_spec is Some(_))
+
+  let cert = @ibis.audit_ibis(ddr)
+  assert_true(cert.certified)
+  assert_eq(cert.error_count, 0)
+  assert_eq(cert.warning_count, 0)
+  assert_true(cert.max_vt_endpoint_err_pct < 0.01)
+}
+
+///|
+test "[Model Selector] fail-closed guards reject empty, duplicate, colliding, and dangling references" {
+  let base_hdr =
+    #|[IBIS Ver] 5.1
+    #|[File Name] sel_bad.ibs
+    #|[File Rev] 1.0
+    #|[Component] U_SEL
+    #|[Manufacturer] MoonBit Semi
+    #|[Package]
+    #|R_pkg 0.1 0.1 0.1
+    #|L_pkg 1n 1n 1n
+    #|C_pkg 1p 1p 1p
+    #|[Pin]
+    #|1 DQ0 MY_SEL
+    #|
+  let valid_model =
+    #|[Model] M_OK
+    #|Model_type Input
+    #|C_comp 2p 1.5p 2.5p
+    #|[Voltage Range] 3.3 3.0 3.6
+    #|[GND Clamp]
+    #|-3.3 -0.2 -0.15 -0.25
+    #|0.0 0.0 0.0 0.0
+    #|3.3 0.0 0.0 0.0
+    #|[End]
+    #|
+
+  // 1. Empty [Model Selector] rejected
+  let empty_sel = base_hdr + "[Model Selector] MY_SEL\n" + valid_model
+  assert_true(@ibis.parse_ibis(empty_sel) is Err(SyntaxError(_, _)))
+
+  // 2. Duplicate [Model Selector] rejected
+  let dup_sel = base_hdr +
+    "[Model Selector] MY_SEL\nM_OK opt1\n[Model Selector] MY_SEL\nM_OK opt2\n" +
+    valid_model
+  assert_true(@ibis.parse_ibis(dup_sel) is Err(SyntaxError(_, _)))
+
+  // 3. Name collision between [Model Selector] and [Model] rejected
+  let collide = base_hdr + "[Model Selector] M_OK\nM_OK self\n" + valid_model
+  assert_true(
+    @ibis.parse_ibis(collide.replace_all(old="MY_SEL", new="M_OK"))
+    is Err(InvalidModelReference(_, _)),
+  )
+
+  // 4. Dangling model inside [Model Selector]: strict parse fails, lenient audit emits MODEL_SELECTOR_REF
+  let dangling = base_hdr +
+    "[Model Selector] MY_SEL\nM_OK good\nGHOST_BUF missing\n" +
+    valid_model
+  assert_true(@ibis.parse_ibis(dangling) is Err(InvalidModelReference(_, _)))
+  let lenient = @ibis.parse_ibis(dangling, check_pin_refs=false).unwrap()
+  let cert = @ibis.audit_ibis(lenient)
+  assert_false(cert.certified)
+  assert_true(
+    cert.findings.iter().any(fn(f) { f.code == "MODEL_SELECTOR_REF" }),
+  )
+}
+
+///|
+test "[Model Spec] parses all 14 parameters, round-trips, and audits inverted spec limits" {
+  let src =
+    #|[IBIS Ver] 5.1
+    #|[File Name] model_spec.ibs
+    #|[File Rev] 1.0
+    #|[Component] U_SPEC
+    #|[Manufacturer] MoonBit Semi
+    #|[Package]
+    #|R_pkg 0.1 0.1 0.1
+    #|L_pkg 1n 1n 1n
+    #|C_pkg 1p 1p 1p
+    #|[Pin]
+    #|1 A M_SPEC
+    #|[Model] M_SPEC
+    #|Model_type Input
+    #|C_comp 2p 1.5p 2.5p
+    #|[Model Spec]
+    #|Vinl 0.65V 0.60V 0.70V
+    #|Vinh = 1.15V 1.10V 1.20V
+    #|Vmeas 0.90V
+    #|Vref 0.90V 0.85V 0.95V
+    #|Cref 3pF 2pF 4pF
+    #|Rref 50ohm 45ohm 55ohm
+    #|S_overshoot_high 2.1V 2.0V 2.2V
+    #|S_overshoot_low -0.3V -0.3V -0.3V
+    #|D_overshoot_high 2.5V 2.4V 2.6V
+    #|D_overshoot_low -0.6V -0.6V -0.6V
+    #|D_overshoot_time 0.5ns 0.4ns 0.6ns
+    #|Pulse_high 2.2V 2.1V 2.3V
+    #|Pulse_low -0.4V -0.4V -0.4V
+    #|Pulse_time 0.8ns 0.7ns 0.9ns
+    #|[Voltage Range] 1.8 1.7 1.9
+    #|[GND Clamp]
+    #|-1.8 -0.2 -0.15 -0.25
+    #|0.0 0.0 0.0 0.0
+    #|1.8 0.0 0.0 0.0
+    #|[End]
+    #|
+  let file = @ibis.parse_ibis(src).unwrap()
+  assert_eq(@ibis.parse_ibis(@ibis.format_ibis(file)).unwrap(), file)
+  let ms = file.models[0].model_spec.unwrap()
+  assert_eq(ms.vmeas.unwrap().typ, 0.9)
+  assert_eq(ms.pulse_time.unwrap().at(Max), 0.9e-9)
+  assert_eq(@ibis.model_vinh_at(file.models[0], Max), Some(1.2))
+  assert_eq(@ibis.model_vinl_at(file.models[0], Min), Some(0.6))
+  assert_true(@ibis.audit_ibis(file).certified)
+
+  // Inverted S_overshoot_low >= S_overshoot_high fails audit with MODEL_SPEC_ORDER
+  let inverted = src.replace_all(
+    old="S_overshoot_low -0.3V -0.3V -0.3V",
+    new="S_overshoot_low 2.5V 2.5V 2.5V",
+  )
+  let inv_cert = @ibis.audit_ibis(@ibis.parse_ibis(inverted).unwrap())
+  assert_false(inv_cert.certified)
+  assert_true(
+    inv_cert.findings.iter().any(fn(f) { f.code == "MODEL_SPEC_ORDER" }),
+  )
+}
+
+///|
+test "Bergeron flags [Model Spec] S_overshoot_high violation on unterminated trace and clears with termination" {
+  let ddr = @ibis.load_builtin_fixture("ddr3_selector").unwrap()
+  let drv = ddr.find_model("DDR3_DQ_40OHM").unwrap()
+  // Tighten S_overshoot_high to 1.65V on receiver so high-Z0 reflection violates spec
+  let base_spec = drv.model_spec.unwrap()
+  let strict_rx : @ibis.IbisModel = {
+    ..drv,
+    model_spec: Some({
+      ..base_spec,
+      s_overshoot_high: Some(@ibis.Triplet::uniform(1.65)),
+    }),
+  }
+  let untermed = @ibis.simulate_bergeron(drv, strict_rx, {
+    z0_ohm: 75.0,
+    td_s: 0.8e-9,
+    bounces: 12,
+    edge: Rising,
+    corner: Max,
+    rx_r_term_ohm: None,
+    rx_v_term_v: None,
+    settle_band_v: 0.05,
+  }).unwrap()
+  assert_eq(untermed.spec_overshoot_high_limit_v, Some(1.65))
+  assert_true(untermed.spec_overshoot_high_violation)
+
+  let termed = @ibis.simulate_bergeron(drv, strict_rx, {
+    z0_ohm: 75.0,
+    td_s: 0.8e-9,
+    bounces: 12,
+    edge: Rising,
+    corner: Max,
+    rx_r_term_ohm: Some(75.0),
+    rx_v_term_v: Some(0.75),
+    settle_band_v: 0.05,
+  }).unwrap()
+  assert_false(termed.spec_overshoot_high_violation)
+  assert_false(termed.spec_overshoot_low_violation)
+}
+
+///|
+test "all 15 ANSI/EIA-656 Model_type categories round-trip with accurate driver/receiver predicates" {
+  let all_types : Array[@ibis.ModelType] = [
+    Input,
+    Output,
+    IO,
+    ThreeState,
+    OpenDrain,
+    OpenSink,
+    OpenSource,
+    IOOpenDrain,
+    IOOpenSink,
+    IOOpenSource,
+    InputEcl,
+    OutputEcl,
+    IOEcl,
+    ThreeStateEcl,
+    Terminator,
+  ]
+  for mt in all_types {
+    let s = mt.to_ibis_string()
+    assert_eq(@ibis.ModelType::from_ibis_string(s, 1).unwrap(), mt)
+  }
+  assert_true(@ibis.ModelType::IOOpenDrain.is_driver())
+  assert_true(@ibis.ModelType::IOOpenDrain.is_receiver())
+  assert_true(@ibis.ModelType::IOOpenDrain.is_open_drain())
+  assert_false(@ibis.ModelType::IOOpenDrain.has_pullup())
+  assert_true(@ibis.ModelType::IOOpenSource.is_open_source())
+  assert_false(@ibis.ModelType::IOOpenSource.has_pulldown())
+  assert_false(@ibis.ModelType::InputEcl.is_driver())
+  assert_true(@ibis.ModelType::InputEcl.is_receiver())
+  assert_true(@ibis.ModelType::IOEcl.is_driver())
+  assert_true(@ibis.ModelType::IOEcl.is_receiver())
+}
+
+///|
+test "real-world vendor IBIS syntax idioms parse cleanly while keeping strict dimension & K guards" {
+  let vendor_ibs =
+    #|[IBIS Ver] 5.1
+    #|[File Name]
+    #|vendor_idioms.ibs
+    #|[File Rev]
+    #|2.3
+    #|[Component] U_VENDOR
+    #|[Manufacturer]
+    #|Vendor Semiconductor Corp
+    #|[Package]
+    #|variable typ min max
+    #|R_pkg 100mohm 80mohm 120mohm
+    #|L_pkg 1.5nh 1.0nh 2.0nh
+    #|C_pkg 0.8pf 0.5pf 1.1pf
+    #|[Pin]
+    #|1 A M_VEND
+    #|2 B M_VEND
+    #|[Diff Pin]
+    #|1 2 NA NA NA NA
+    #|[Model] M_VEND
+    #|Model_type = I/O
+    #|Polarity = Non-Inverting
+    #|Enable = Active-High
+    #|Vinl 0.8v
+    #|Vinh 2.0volts
+    #|Vmeas 1.65v
+    #|C_comp 2.0pf 1.5pf 2.5pf
+    #|C_comp_pullup 0.7pf 0.5pf 0.9pf
+    #|C_comp_pulldown 0.7pf 0.5pf 0.9pf
+    #|[Temperature Range]
+    #|25degC 125c 0c
+    #|[Voltage Range]
+    #|3.3v 3.0v 3.6v
+    #|[Pulldown]
+    #|Voltage I(typ) I(min) I(max)
+    #|-3.3v -165ma -165ma -165ma
+    #|0.0v 0.0a 0.0a 0.0a
+    #|6.6v 330ma 330ma 330ma
+    #|[Pullup]
+    #|Voltage I(typ) I(min) I(max)
+    #|-3.3v 165ma 165ma 165ma
+    #|0.0v 0.0a 0.0a 0.0a
+    #|6.6v -330ma -330ma -330ma
+    #|[Rising Waveform]
+    #|R_fixture 50ohm
+    #|V_fixture 0.0v
+    #|time V(typ) V(min) V(max)
+    #|0.0sec 0.0v 0.0v 0.0v
+    #|1.0ns 2.357142857142857v 2.142857142857143v 2.5714285714285716v
+    #|[End]
+    #|
+  let file = @ibis.parse_ibis(vendor_ibs).unwrap()
+  assert_eq(file.header.file_name, "vendor_idioms.ibs")
+  assert_eq(file.header.file_rev, "2.3")
+  assert_eq(file.components[0].manufacturer, "Vendor Semiconductor Corp")
+  assert_eq(file.components[0].diff_pins[0].vdiff, None)
+  assert_eq(file.components[0].diff_pins[0].tdelay_typ, None)
+  assert_eq(file.models[0].vinl, Some(0.8))
+  assert_eq(file.models[0].vinh, Some(2.0))
+  assert_eq(@ibis.parse_ibis(@ibis.format_ibis(file)).unwrap(), file)
+  assert_true(@ibis.audit_ibis(file).certified)
+
+  // Uppercase K and mismatched physical dimensions remain strictly rejected
+  assert_true(@ibis.parse_ibis_number("10K", Resistance, 1) is Err(_))
+  assert_true(@ibis.parse_ibis_number("10mV", Current, 1) is Err(_))
+  assert_true(@ibis.parse_ibis_number("50F", Resistance, 1) is Err(_))
+}
+
+///|
+test "open-drain and open-source Bergeron fail closed without external termination and pass with pull-up" {
+  let i2c = @ibis.load_builtin_fixture("i2c_opendrain").unwrap()
+  let od = i2c.find_model("I2C_OD").unwrap()
+
+  // Unterminated Open_drain MUST fail closed instead of returning floating bracket endpoint 14.9V!
+  let bad = @ibis.simulate_bergeron(od, od, @ibis.BergeronConfig::default())
+  assert_true(bad is Err(InvalidParameter(_)))
+
+  // With 1 kohm pull-up to 3.3V, simulation succeeds cleanly to exact steady state
+  let ok = @ibis.simulate_bergeron(od, od, {
+    z0_ohm: 50.0,
+    td_s: 1.0e-9,
+    bounces: 12,
+    edge: Rising,
+    corner: Typ,
+    rx_r_term_ohm: Some(1000.0),
+    rx_v_term_v: Some(3.3),
+    settle_band_v: 0.05,
+  }).unwrap()
+  assert_true((ok.v_steady_final_v - 3.3).abs() < 1.0e-6)
+
+  // Same for I/O_open_drain in ddr3_selector
+  let ddr = @ibis.load_builtin_fixture("ddr3_selector").unwrap()
+  let smbus = ddr.find_model("SMBUS_IO").unwrap()
+  assert_true(
+    @ibis.simulate_bergeron(smbus, smbus, @ibis.BergeronConfig::default())
+    is Err(InvalidParameter(_)),
+  )
+}
+
+///|
+test "diff_ibis handles open-drain and ddr3_selector fixtures cleanly with exact 0.0 self-diff" {
+  let i2c = @ibis.load_builtin_fixture("i2c_opendrain").unwrap()
+  let d_i2c = @ibis.diff_ibis(i2c, i2c, v_tol_v=1.0e-12, i_tol_a=1.0e-12).unwrap()
+  assert_true(d_i2c.passed)
+  assert_eq(d_i2c.max_iv_delta_a, 0.0)
+  assert_eq(d_i2c.max_dc_point_delta_v, 0.0)
+  assert_eq(d_i2c.max_bergeron_delta_v, 0.0)
+
+  let ddr = @ibis.load_builtin_fixture("ddr3_selector").unwrap()
+  let d_ddr = @ibis.diff_ibis(ddr, ddr, v_tol_v=1.0e-12, i_tol_a=1.0e-12).unwrap()
+  assert_true(d_ddr.passed)
+  assert_eq(d_ddr.model_diffs.length(), 3)
+  assert_eq(d_ddr.max_bergeron_delta_v, 0.0)
+}
+
+///|
+test "NaN and Inf numerical parameters are rejected fail-closed across solver, bergeron, and diff" {
+  let cmos = @ibis.load_builtin_fixture("cmos33_io").unwrap()
+  let drv = cmos.find_model("CMOS33_IO").unwrap()
+  let rx = cmos.find_model("CMOS33_IN").unwrap()
+  let nan = 0.0 / 0.0
+  let inf = 1.0 / 0.0
+
+  assert_true(
+    @ibis.solve_waveform_dc_endpoint(drv, High, Typ, 50.0, 0.0, r_dut=nan)
+    is Err(InvalidParameter(_)),
+  )
+  assert_true(
+    @ibis.solve_waveform_dc_endpoint(drv, High, Typ, 50.0, 0.0, r_dut=inf)
+    is Err(InvalidParameter(_)),
+  )
+  assert_true(
+    @ibis.simulate_bergeron(drv, rx, {
+      ..@ibis.BergeronConfig::default(),
+      settle_band_v: nan,
+    })
+    is Err(InvalidParameter(_)),
+  )
+  assert_true(
+    @ibis.simulate_bergeron(drv, rx, {
+      ..@ibis.BergeronConfig::default(),
+      settle_band_v: inf,
+    })
+    is Err(InvalidParameter(_)),
+  )
+  assert_true(
+    @ibis.diff_ibis(cmos, cmos, v_tol_v=nan) is Err(InvalidParameter(_)),
+  )
+  assert_true(
+    @ibis.diff_ibis(cmos, cmos, z0_ohm=-50.0) is Err(InvalidParameter(_)),
+  )
+  assert_true(@ibis.diff_ibis(cmos, cmos, td_s=0.0) is Err(InvalidParameter(_)))
 }

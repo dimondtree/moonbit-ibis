@@ -3,11 +3,11 @@
 Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS (`.ibs`, Versions 3.2 / 4.2 / 5.1)** semiconductor I/O buffer behavioral model codec, **IBISCHK-style physical compliance auditor**, **exact nonlinear DC load-line solver**, **lossless transmission-line Bergeron reflection simulator**, and **offline SVG/HTML Signal Integrity visualization suite**.
 
 - **Zero third-party runtime dependencies**: depends only on `moonbitlang/core` (`math`, `string`).
-- **3-Backend parity**: verified identically across `js`, `wasm-gc`, and `native` with `--deny-warn` on `moonc v1.0.0-rc3` (CI floor `>= 1.0.0-rc1`, 38 tests passing across all 3 targets, zero `unwrap()` panic calls in library code).
-- **Fail-closed engineering**: line-numbered syntax diagnostics, strict UTF-8 & UTF-16 LE/BE BOM decoding, 0-ULP decimal-exponent SI suffix folding (`T, G, M, k, m, u, n, p, f`), exact ANSI/EIA-656 VCC-relative `[Pullup]`/`[POWER Clamp]` coordinate sign convention ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), and anti-vacuous audit certificates.
-- **Independent SciPy oracle verification**: cross-checked against Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) to `<= 1.38e-13 V` across DC operating points, V-t endpoints, and 252 nonlinear Bergeron wave-bounce steps.
+- **3-Backend parity**: verified identically across `js`, `wasm-gc`, and `native` with `--deny-warn` on `moonc v1.0.0-rc3` (CI floor `>= 1.0.0-rc1`, 48 tests passing across all 3 targets, zero `unwrap()` panic calls in library code).
+- **Fail-closed engineering**: line-numbered syntax diagnostics, strict UTF-8 & UTF-16 LE/BE BOM decoding, zero-allocation UTF-16 hot-path lexing, 0-ULP decimal-exponent SI suffix folding (`T, G, M, k, m, u, n, p, f`), exact ANSI/EIA-656 VCC-relative `[Pullup]`/`[POWER Clamp]` coordinate sign convention ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), fail-closed Open-Drain/Open-Source floating-node guards, and anti-vacuous audit certificates.
+- **Independent SciPy oracle verification**: cross-checked against Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) to `<= 1.51e-13 V` across 30 DC operating points, 78 V-t endpoints, and 342 nonlinear Bergeron wave-bounce steps across all 7 fixtures.
 
-> **Published on mooncakes.io**: `dimondtree/ibis@0.1.0` is live at [mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) — install via `moon add dimondtree/ibis@0.1.0` (verified green on GitHub Actions CI [Run 52287840711](https://github.com/dimondtree/moonbit-ibis/actions/runs/52287840711)).
+> **Published on mooncakes.io**: `dimondtree/ibis` is live at [mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) (`v0.2.0` pending `moon publish` after v0.1.0 live release).
 
 ---
 
@@ -15,12 +15,12 @@ Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS 
 
 1. **ANSI/EIA-656 v3.2 / v4.2 / v5.1 Core Codec (`parser.mbt`, `units.mbt`, `writer.mbt`)**
    - Full header metadata (`[IBIS Ver]`, `[File Name]`, `[File Rev]`, `[Date]`, `[Source]`, `[Notes]`, `[Disclaimer]`, `[Copyright]`, custom `[Comment Char]`, mandatory `[End]`).
-   - Component blocks: `[Component]`, `[Manufacturer]`, `[Package]` (`R_pkg`/`L_pkg`/`C_pkg`), `[Pin]` (3- or 6-column with optional per-pin parasitics), `[Diff Pin]`.
-   - Model blocks: all 8 standard `Model_type` categories (`Input`, `Output`, `I/O`, `3-state`, `Open_drain`, `Open_sink`, `Open_source`, `Terminator`), `Polarity`, `Enable`, `Vinl`/`Vinh`/`Vmeas`/`Cref`/`Rref`/`Vref`/`C_comp`, `[Temperature Range]`, `[Voltage Range]`, `[Pullup/Pulldown/POWER Clamp/GND Clamp Reference]`.
+   - Component & selector blocks: `[Component]`, `[Manufacturer]` (inline or next-line), `[Package]` (`R_pkg`/`L_pkg`/`C_pkg`), `[Pin]` (3- or 6-column with optional per-pin parasitics), `[Diff Pin]` (including `NA` `vdiff`/`tdelay_typ` for differential outputs), and `[Model Selector]` for programmable multi-drive-strength I/O banks.
+   - Model blocks: all **15** standard ANSI/EIA-656 `Model_type` categories (`Input`, `Output`, `I/O`, `3-state`, `Open_drain`, `Open_sink`, `Open_source`, `I/O_open_drain`, `I/O_open_sink`, `I/O_open_source`, `Input_ECL`, `Output_ECL`, `I/O_ECL`, `3-state_ECL`, `Terminator`), `Polarity`, `Enable`, `Vinl`/`Vinh`/`Vmeas`/`Cref`/`Rref`/`Vref`/`C_comp`, IBIS v4.0+ split `C_comp_pullup`/`C_comp_pulldown`/`C_comp_power_clamp`/`C_comp_gnd_clamp`, `[Model Spec]` (14 3-corner threshold & static/dynamic overshoot limits), `[Temperature Range]`, `[Voltage Range]`, `[Pullup/Pulldown/POWER Clamp/GND Clamp Reference]`, and real-world vendor idioms (optional `=`/whitespace, lowercase unit words, optional table headers).
    - Full 3-corner (`Typ`/`Min`/`Max`, supporting `NA` fallback) I-V tables (`[Pulldown]`, `[Pullup]`, `[GND Clamp]`, `[POWER Clamp]`), `[Ramp]`, and multiple `[Rising Waveform]` / `[Falling Waveform]` V-t tables (`R_fixture`, `V_fixture`, `V_fixture_min`, `V_fixture_max`, `C_fixture`, `L_fixture`, `R_dut`, `L_dut`, `C_dut`).
    - Lossless canonical writer (`format_ibis`) with `parse_ibis(format_ibis(f)) == Ok(f)`.
 2. **IBISCHK-Style Physical Compliance Auditor & Snapshot Diff (`audit.mbt`)**
-   - Component-to-Model referential integrity (`POWER`/`GND`/`NC` reserved).
+   - Component, `[Pin]`, `[Diff Pin]`, and `[Model Selector]` referential integrity (`POWER`/`GND`/`NC` reserved; detects `PIN_MODEL_REF`, `DIFF_PIN_REF`, `MODEL_SELECTOR_REF`, `MODEL_SPEC_ORDER`).
    - Voltage/time axis strict monotonicity and ANSI/EIA-656 sweep coverage (`[-Vcc, 2*Vcc]` for Pulldown/Pullup, `[-Vcc, Vcc]` for GND Clamp, `[-Vcc, 0]` for POWER Clamp).
    - Combined I-V monotonicity (`Pulldown+Clamps`, `Pullup+Clamps`, `Clamps-Only`) across all 3 corners to detect negative-resistance glitches.
    - **Golden IBISCHK V-t / I-V DC Endpoint Check**: solves exact nonlinear Brent DC load-line endpoints for every waveform fixture across `Typ`/`Min`/`Max` and checks start/end discrepancy against configurable percentage and absolute mV tolerances.
@@ -28,7 +28,7 @@ Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS 
    - `diff_ibis`: compares baseline vs candidate `.ibs` models across I-V, DC load-line points, V-t waveforms, and Bergeron overshoot/undershoot.
 3. **Nonlinear DC Load-Line Solver & Bergeron Reflection Simulator (`solver.mbt`, `bergeron.mbt`)**
    - Bracketed Brent root-finder (`1e-13 V` tolerance) on piecewise-linear I-V tables with automatic bracket expansion.
-   - Discrete-bounce lossless transmission-line Bergeron lattice simulator `(Z0, Td)` supporting nonlinear driver I-V, nonlinear receiver ESD clamp diodes, optional far-end parallel termination `(rx_r_term_ohm, rx_v_term_v)`, overshoot, undershoot, peak clamp current, settling time, and `Vinh`/`Vinl` ringback margin across all 3 PVT corners.
+   - Discrete-bounce lossless transmission-line Bergeron lattice simulator `(Z0, Td)` supporting nonlinear driver I-V, nonlinear receiver ESD clamp diodes, optional far-end parallel termination `(rx_r_term_ohm, rx_v_term_v)`, fail-closed Open-Drain/Open-Source termination guards, overshoot, undershoot, `[Model Spec]` `S_overshoot_high`/`S_overshoot_low` compliance violation flags, peak clamp current, settling time, and `Vinh`/`Vinl` ringback margin across all 3 PVT corners.
 4. **Offline SVG Dashboard & Single-File HTML SI Audit Report (`svg.mbt`)**
    - Pure MoonBit XML-escaped 3-panel SVG dashboard (Combined I-V + 50 Ω DC load lines & Q-points, V-t waveforms + exact Brent DC endpoint markers, 3-corner Bergeron reflection waveforms + `Vinh`/`Vinl` bands).
    - Standalone offline HTML SI Audit Report embedding the SVG dashboard, 3-corner Bergeron metrics, V-t endpoint verification table, and itemized IBISCHK findings.

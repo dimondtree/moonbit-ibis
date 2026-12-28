@@ -19,21 +19,33 @@ priv enum TripletTarget {
 ///|
 priv enum ParserSection {
   SecHeader
+  SecFileName
+  SecFileRev
   SecDate
   SecSource
   SecNotes
   SecDisclaimer
   SecCopyright
   SecComponent
+  SecManufacturer
   SecPackage
   SecPin
   SecDiffPin
+  SecModelSelector
   SecModel
+  SecModelSpec
   SecModelTriplet(TripletTarget)
   SecIvTable(IvTableKind)
   SecRamp
   SecWaveform
   SecEnd
+}
+
+///|
+priv struct ModelSelectorBuilder {
+  name : String
+  start_line : Int32
+  entries : Array[ModelSelectorEntry]
 }
 
 ///|
@@ -77,6 +89,11 @@ priv struct ModelBuilder {
   mut rref : Double?
   mut vref : Double?
   mut c_comp : Triplet?
+  mut c_comp_pullup : Triplet?
+  mut c_comp_pulldown : Triplet?
+  mut c_comp_power_clamp : Triplet?
+  mut c_comp_gnd_clamp : Triplet?
+  mut model_spec : ModelSpec?
   mut temperature_range : Triplet?
   mut voltage_range : Triplet?
   mut pullup_reference : Triplet?
@@ -273,47 +290,52 @@ fn decode_utf16(
 ///|
 /// Split text into lines preserving exact 1-based line numbers across CRLF, LF, and CR.
 fn split_lines_exact(text : String) -> Array[String] {
-  let chars = text.to_array()
-  let n = chars.length()
+  let n = text.length()
   let lines : Array[String] = []
   let mut i = 0
-  if n > 0 && chars[0] == '\u{FEFF}' {
+  if n > 0 && text.code_unit_at(0) == 0xFEFF {
     i = 1
   }
-  let mut cur = StringBuilder()
+  let mut start = i
   while i < n {
-    let c = chars[i]
-    if c == '\r' {
-      lines.push(cur.to_string())
-      cur = StringBuilder()
-      if i + 1 < n && chars[i + 1] == '\n' {
+    let u = text.code_unit_at(i)
+    if u == 0x0D {
+      lines.push(text.unsafe_substring(start~, end=i))
+      if i + 1 < n && text.code_unit_at(i + 1) == 0x0A {
         i = i + 2
       } else {
         i = i + 1
       }
-    } else if c == '\n' {
-      lines.push(cur.to_string())
-      cur = StringBuilder()
+      start = i
+    } else if u == 0x0A {
+      lines.push(text.unsafe_substring(start~, end=i))
       i = i + 1
+      start = i
     } else {
-      cur.write_char(c)
       i = i + 1
     }
   }
-  lines.push(cur.to_string())
+  lines.push(text.unsafe_substring(start~, end=n))
   lines
 }
 
 ///|
 fn strip_comment(line : String, comment_char : Char) -> String {
-  let sb = StringBuilder()
-  for c in line {
-    if c == comment_char {
+  let cc = comment_char.to_int().to_uint16()
+  let n = line.length()
+  let mut end = n
+  for i in 0..<n {
+    if line.code_unit_at(i) == cc {
+      end = i
       break
     }
-    sb.write_char(c)
   }
-  trim_ascii(sb.to_string())
+  let sliced = if end == n {
+    line
+  } else {
+    line.unsafe_substring(start=0, end~)
+  }
+  trim_ascii(sliced)
 }
 
 ///|
@@ -322,13 +344,13 @@ fn extract_bracket_keyword(
   line_no : Int32,
 ) -> Result[(String, String)?, IbisError] {
   let trimmed = trim_ascii(line)
-  let chars = trimmed.to_array()
-  if chars.length() == 0 || chars[0] != '[' {
+  let n = trimmed.length()
+  if n == 0 || trimmed.code_unit_at(0) != 0x5B {
     return Ok(None)
   }
   let mut close_idx = -1
-  for i in 1..<chars.length() {
-    if chars[i] == ']' {
+  for i in 1..<n {
+    if trimmed.code_unit_at(i) == 0x5D {
       close_idx = i
       break
     }
@@ -338,19 +360,16 @@ fn extract_bracket_keyword(
       SyntaxError(line_no, "Unclosed '[' keyword bracket in '" + trimmed + "'"),
     )
   }
-  let kw_sb = StringBuilder()
-  for i in 1..<close_idx {
-    kw_sb.write_char(chars[i])
-  }
-  let rest_sb = StringBuilder()
-  for i in (close_idx + 1)..<chars.length() {
-    rest_sb.write_char(chars[i])
-  }
-  let raw_kw = trim_ascii(kw_sb.to_string())
+  let raw_kw = trim_ascii(trimmed.unsafe_substring(start=1, end=close_idx))
   if raw_kw == "" {
     return Err(SyntaxError(line_no, "Empty bracketed keyword '[]'"))
   }
-  Ok(Some((raw_kw, trim_ascii(rest_sb.to_string()))))
+  let rest = if close_idx + 1 < n {
+    trim_ascii(trimmed.unsafe_substring(start=close_idx + 1, end=n))
+  } else {
+    ""
+  }
+  Ok(Some((raw_kw, rest)))
 }
 
 ///|
@@ -388,10 +407,10 @@ fn parse_triplet_tokens(
 
 ///|
 fn parse_key_value_assign(line : String) -> (String, String)? {
-  let chars = line.to_array()
+  let n = line.length()
   let mut eq_idx = -1
-  for i in 0..<chars.length() {
-    if chars[i] == '=' {
+  for i in 0..<n {
+    if line.code_unit_at(i) == 0x3D {
       eq_idx = i
       break
     }
@@ -399,15 +418,13 @@ fn parse_key_value_assign(line : String) -> (String, String)? {
   if eq_idx < 0 {
     return None
   }
-  let k_sb = StringBuilder()
-  for i in 0..<eq_idx {
-    k_sb.write_char(chars[i])
+  let k = trim_ascii(line.unsafe_substring(start=0, end=eq_idx))
+  let v = if eq_idx + 1 < n {
+    trim_ascii(line.unsafe_substring(start=eq_idx + 1, end=n))
+  } else {
+    ""
   }
-  let v_sb = StringBuilder()
-  for i in (eq_idx + 1)..<chars.length() {
-    v_sb.write_char(chars[i])
-  }
-  Some((trim_ascii(k_sb.to_string()), trim_ascii(v_sb.to_string())))
+  Some((k, v))
 }
 
 ///|
@@ -627,6 +644,11 @@ fn finalize_model(mb : ModelBuilder) -> Result[IbisModel, IbisError] {
     rref: mb.rref,
     vref: mb.vref,
     c_comp,
+    c_comp_pullup: mb.c_comp_pullup,
+    c_comp_pulldown: mb.c_comp_pulldown,
+    c_comp_power_clamp: mb.c_comp_power_clamp,
+    c_comp_gnd_clamp: mb.c_comp_gnd_clamp,
+    model_spec: mb.model_spec,
     temperature_range: mb.temperature_range,
     voltage_range: mb.voltage_range,
     pullup_reference: mb.pullup_reference,
@@ -718,11 +740,44 @@ pub fn parse_ibis(
   let mut saw_end = false
 
   let components : Array[IbisComponent] = []
+  let model_selectors : Array[ModelSelector] = []
   let models : Array[IbisModel] = []
   let mut cur_comp : ComponentBuilder? = None
+  let mut cur_selector : ModelSelectorBuilder? = None
   let mut cur_model : ModelBuilder? = None
   let mut cur_wf : WaveformBuilder? = None
   let mut section : ParserSection = SecHeader
+
+  let flush_model_selector = fn() -> Result[Unit, IbisError] {
+    match cur_selector {
+      Some(sb) => {
+        if sb.entries.length() == 0 {
+          return Err(
+            SyntaxError(
+              sb.start_line,
+              "[Model Selector] '" +
+              sb.name +
+              "' must declare at least 1 model entry",
+            ),
+          )
+        }
+        for existing in model_selectors {
+          if existing.name == sb.name {
+            return Err(
+              SyntaxError(
+                sb.start_line,
+                "Duplicate [Model Selector] name '" + sb.name + "'",
+              ),
+            )
+          }
+        }
+        model_selectors.push({ name: sb.name, entries: sb.entries, })
+        cur_selector = None
+        Ok(())
+      }
+      None => Ok(())
+    }
+  }
 
   let flush_waveform = fn() -> Result[Unit, IbisError] {
     match cur_wf {
@@ -810,7 +865,7 @@ pub fn parse_ibis(
 
     // Handle [Comment Char] BEFORE stripping comments so switching from/to the active comment char works.
     let mut handled_comment_char = false
-    if trimmed_raw.to_array()[0] == '[' {
+    if trimmed_raw.code_unit_at(0) == 0x5B {
       match extract_bracket_keyword(trimmed_raw, line_no) {
         Err(e) => return Err(e)
         Ok(Some((raw_kw, raw_rest))) =>
@@ -892,19 +947,21 @@ pub fn parse_ibis(
           }
           "file name" => {
             let v = trim_ascii(rest)
-            if v == "" {
-              return Err(SyntaxError(line_no, "[File Name] cannot be empty"))
+            if v != "" {
+              file_name = Some(v)
+              section = SecHeader
+            } else {
+              section = SecFileName
             }
-            file_name = Some(v)
-            section = SecHeader
           }
           "file rev" => {
             let v = trim_ascii(rest)
-            if v == "" {
-              return Err(SyntaxError(line_no, "[File Rev] cannot be empty"))
+            if v != "" {
+              file_rev = Some(v)
+              section = SecHeader
+            } else {
+              section = SecFileRev
             }
-            file_rev = Some(v)
-            section = SecHeader
           }
           "date" => {
             if rest != "" {
@@ -937,6 +994,10 @@ pub fn parse_ibis(
             section = SecCopyright
           }
           "component" => {
+            match flush_model_selector() {
+              Err(e) => return Err(e)
+              Ok(_) => ()
+            }
             match flush_model() {
               Err(e) => return Err(e)
               Ok(_) => ()
@@ -963,17 +1024,13 @@ pub fn parse_ibis(
           }
           "manufacturer" =>
             match cur_comp {
-              Some(cb) => {
-                if rest == "" {
-                  return Err(
-                    SyntaxError(
-                      line_no, "[Manufacturer] requires a non-empty manufacturer string",
-                    ),
-                  )
+              Some(cb) =>
+                if rest != "" {
+                  cb.manufacturer = rest
+                  section = SecComponent
+                } else {
+                  section = SecManufacturer
                 }
-                cb.manufacturer = rest
-                section = SecComponent
-              }
               None =>
                 return Err(
                   SyntaxError(
@@ -981,6 +1038,34 @@ pub fn parse_ibis(
                   ),
                 )
             }
+          "model selector" => {
+            match flush_component() {
+              Err(e) => return Err(e)
+              Ok(_) => ()
+            }
+            match flush_model() {
+              Err(e) => return Err(e)
+              Ok(_) => ()
+            }
+            match flush_model_selector() {
+              Err(e) => return Err(e)
+              Ok(_) => ()
+            }
+            let sel_name = trim_ascii(rest)
+            if sel_name == "" {
+              return Err(
+                SyntaxError(
+                  line_no, "[Model Selector] requires a selector name",
+                ),
+              )
+            }
+            cur_selector = Some({
+              name: sel_name,
+              start_line: line_no,
+              entries: [],
+            })
+            section = SecModelSelector
+          }
           "package" =>
             match cur_comp {
               Some(_) => section = SecPackage
@@ -1014,6 +1099,10 @@ pub fn parse_ibis(
               Err(e) => return Err(e)
               Ok(_) => ()
             }
+            match flush_model_selector() {
+              Err(e) => return Err(e)
+              Ok(_) => ()
+            }
             match flush_model() {
               Err(e) => return Err(e)
               Ok(_) => ()
@@ -1035,6 +1124,11 @@ pub fn parse_ibis(
               rref: None,
               vref: None,
               c_comp: None,
+              c_comp_pullup: None,
+              c_comp_pulldown: None,
+              c_comp_power_clamp: None,
+              c_comp_gnd_clamp: None,
+              model_spec: None,
               temperature_range: None,
               voltage_range: None,
               pullup_reference: None,
@@ -1058,6 +1152,21 @@ pub fn parse_ibis(
             })
             section = SecModel
           }
+          "model spec" =>
+            match cur_model {
+              Some(mb) => {
+                if mb.model_spec is None {
+                  mb.model_spec = Some(ModelSpec::empty())
+                }
+                section = SecModelSpec
+              }
+              None =>
+                return Err(
+                  SyntaxError(
+                    line_no, "[Model Spec] appeared outside any [Model]",
+                  ),
+                )
+            }
           "temperature range"
           | "voltage range"
           | "pullup reference"
@@ -1221,6 +1330,14 @@ pub fn parse_ibis(
             "Unexpected text outside any IBIS section: '" + cleaned + "'",
           ),
         )
+      SecFileName => {
+        file_name = Some(cleaned)
+        section = SecHeader
+      }
+      SecFileRev => {
+        file_rev = Some(cleaned)
+        section = SecHeader
+      }
       SecDate =>
         date = match date {
           Some(prev) => Some(prev + " " + cleaned)
@@ -1247,6 +1364,17 @@ pub fn parse_ibis(
             "'",
           ),
         )
+      SecManufacturer =>
+        match cur_comp {
+          Some(cb) => {
+            cb.manufacturer = cleaned
+            section = SecComponent
+          }
+          None =>
+            return Err(
+              SyntaxError(line_no, "Internal parser error: missing component"),
+            )
+        }
       SecPackage =>
         match cur_comp {
           Some(cb) => {
@@ -1361,11 +1489,13 @@ pub fn parse_ibis(
                 ),
               )
             }
-            let vdiff = match parse_ibis_number(toks[2], Voltage, line_no) {
+            let vdiff = match
+              parse_ibis_optional_number(toks[2], Voltage, line_no) {
               Ok(v) => v
               Err(e) => return Err(e)
             }
-            let tdelay_typ = match parse_ibis_number(toks[3], Time, line_no) {
+            let tdelay_typ = match
+              parse_ibis_optional_number(toks[3], Time, line_no) {
               Ok(v) => v
               Err(e) => return Err(e)
             }
@@ -1399,6 +1529,33 @@ pub fn parse_ibis(
               SyntaxError(line_no, "Internal parser error: missing component"),
             )
         }
+      SecModelSelector =>
+        match cur_selector {
+          Some(sb) => {
+            let toks = split_ws(cleaned)
+            if toks.length() == 0 {
+              continue
+            }
+            let mname = toks[0]
+            let desc_sb = StringBuilder()
+            for ti in 1..<toks.length() {
+              if ti > 1 {
+                desc_sb.write_char(' ')
+              }
+              desc_sb.write_string(toks[ti])
+            }
+            sb.entries.push({
+              model_name: mname,
+              description: desc_sb.to_string(),
+            })
+          }
+          None =>
+            return Err(
+              SyntaxError(
+                line_no, "Internal parser error: missing model selector",
+              ),
+            )
+        }
       SecModel =>
         match cur_model {
           Some(mb) =>
@@ -1406,6 +1563,34 @@ pub fn parse_ibis(
               Some((raw_k, raw_v)) => {
                 let k = to_lower_ascii(raw_k)
                 match k {
+                  "model_type" => {
+                    let mt = match ModelType::from_ibis_string(raw_v, line_no) {
+                      Ok(v) => v
+                      Err(e) => return Err(e)
+                    }
+                    mb.model_type = Some(mt)
+                  }
+                  "polarity" =>
+                    match to_lower_ascii(raw_v) {
+                      "non-inverting" => mb.polarity = Some(NonInverting)
+                      "inverting" => mb.polarity = Some(Inverting)
+                      _ =>
+                        return Err(
+                          SyntaxError(
+                            line_no,
+                            "Invalid Polarity '" + raw_v + "'",
+                          ),
+                        )
+                    }
+                  "enable" =>
+                    match to_lower_ascii(raw_v) {
+                      "active-high" => mb.enable = Some(ActiveHigh)
+                      "active-low" => mb.enable = Some(ActiveLow)
+                      _ =>
+                        return Err(
+                          SyntaxError(line_no, "Invalid Enable '" + raw_v + "'"),
+                        )
+                    }
                   "vinl" => {
                     let v = match parse_ibis_number(raw_v, Voltage, line_no) {
                       Ok(x) => x
@@ -1521,6 +1706,92 @@ pub fn parse_ibis(
                         )
                     }
                   }
+                  "vinl" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Vinl expects a single voltage value",
+                        ),
+                      )
+                    }
+                    let v = match parse_ibis_number(toks[1], Voltage, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.vinl = Some(v)
+                  }
+                  "vinh" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Vinh expects a single voltage value",
+                        ),
+                      )
+                    }
+                    let v = match parse_ibis_number(toks[1], Voltage, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.vinh = Some(v)
+                  }
+                  "vmeas" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Vmeas expects a single voltage value",
+                        ),
+                      )
+                    }
+                    let v = match parse_ibis_number(toks[1], Voltage, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.vmeas = Some(v)
+                  }
+                  "cref" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Cref expects a single capacitance value",
+                        ),
+                      )
+                    }
+                    let v = match
+                      parse_ibis_number(toks[1], Capacitance, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.cref = Some(v)
+                  }
+                  "rref" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Rref expects a single resistance value",
+                        ),
+                      )
+                    }
+                    let v = match
+                      parse_ibis_number(toks[1], Resistance, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.rref = Some(v)
+                  }
+                  "vref" => {
+                    if toks.length() != 2 {
+                      return Err(
+                        SyntaxError(
+                          line_no, "Vref expects a single voltage value",
+                        ),
+                      )
+                    }
+                    let v = match parse_ibis_number(toks[1], Voltage, line_no) {
+                      Ok(x) => x
+                      Err(e) => return Err(e)
+                    }
+                    mb.vref = Some(v)
+                  }
                   "c_comp" => {
                     let tr = match
                       parse_triplet_tokens(
@@ -1535,6 +1806,62 @@ pub fn parse_ibis(
                     }
                     mb.c_comp = Some(tr)
                   }
+                  "c_comp_pullup" => {
+                    let tr = match
+                      parse_triplet_tokens(
+                        toks,
+                        1,
+                        Capacitance,
+                        line_no,
+                        "C_comp_pullup",
+                      ) {
+                      Ok(v) => v
+                      Err(e) => return Err(e)
+                    }
+                    mb.c_comp_pullup = Some(tr)
+                  }
+                  "c_comp_pulldown" => {
+                    let tr = match
+                      parse_triplet_tokens(
+                        toks,
+                        1,
+                        Capacitance,
+                        line_no,
+                        "C_comp_pulldown",
+                      ) {
+                      Ok(v) => v
+                      Err(e) => return Err(e)
+                    }
+                    mb.c_comp_pulldown = Some(tr)
+                  }
+                  "c_comp_power_clamp" => {
+                    let tr = match
+                      parse_triplet_tokens(
+                        toks,
+                        1,
+                        Capacitance,
+                        line_no,
+                        "C_comp_power_clamp",
+                      ) {
+                      Ok(v) => v
+                      Err(e) => return Err(e)
+                    }
+                    mb.c_comp_power_clamp = Some(tr)
+                  }
+                  "c_comp_gnd_clamp" => {
+                    let tr = match
+                      parse_triplet_tokens(
+                        toks,
+                        1,
+                        Capacitance,
+                        line_no,
+                        "C_comp_gnd_clamp",
+                      ) {
+                      Ok(v) => v
+                      Err(e) => return Err(e)
+                    }
+                    mb.c_comp_gnd_clamp = Some(tr)
+                  }
                   _ =>
                     return Err(
                       SyntaxError(
@@ -1545,6 +1872,139 @@ pub fn parse_ibis(
                 }
               }
             }
+          None =>
+            return Err(
+              SyntaxError(line_no, "Internal parser error: missing model"),
+            )
+        }
+      SecModelSpec =>
+        match cur_model {
+          Some(mb) => {
+            let ms = match mb.model_spec {
+              Some(existing) => existing
+              None => ModelSpec::empty()
+            }
+            let (raw_k, val_toks) = match parse_key_value_assign(cleaned) {
+              Some((rk, rv)) => (rk, split_ws(rv))
+              None => {
+                let ts = split_ws(cleaned)
+                if ts.length() < 2 {
+                  return Err(
+                    SyntaxError(
+                      line_no,
+                      "Malformed [Model Spec] sub-parameter line: '" +
+                      cleaned +
+                      "'",
+                    ),
+                  )
+                }
+                let rest_toks : Array[String] = []
+                for ti in 1..<ts.length() {
+                  rest_toks.push(ts[ti])
+                }
+                (ts[0], rest_toks)
+              }
+            }
+            let parse_spec_triplet = fn(
+              dim : UnitDimension,
+              lbl : String,
+            ) -> Result[Triplet, IbisError] {
+              if val_toks.length() == 1 {
+                match parse_ibis_number(val_toks[0], dim, line_no) {
+                  Ok(v) => Ok({ typ: v, min: None, max: None, })
+                  Err(e) => Err(e)
+                }
+              } else {
+                parse_triplet_tokens(val_toks, 0, dim, line_no, lbl)
+              }
+            }
+            let k = to_lower_ascii(raw_k)
+            let updated : ModelSpec = match k {
+              "vinl" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Vinl") {
+                  Ok(tr) => { ..ms, vinl: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "vinh" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Vinh") {
+                  Ok(tr) => { ..ms, vinh: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "vmeas" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Vmeas") {
+                  Ok(tr) => { ..ms, vmeas: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "vref" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Vref") {
+                  Ok(tr) => { ..ms, vref: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "cref" =>
+                match parse_spec_triplet(Capacitance, "[Model Spec] Cref") {
+                  Ok(tr) => { ..ms, cref: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "rref" =>
+                match parse_spec_triplet(Resistance, "[Model Spec] Rref") {
+                  Ok(tr) => { ..ms, rref: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "s_overshoot_high" =>
+                match
+                  parse_spec_triplet(Voltage, "[Model Spec] S_overshoot_high") {
+                  Ok(tr) => { ..ms, s_overshoot_high: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "s_overshoot_low" =>
+                match
+                  parse_spec_triplet(Voltage, "[Model Spec] S_overshoot_low") {
+                  Ok(tr) => { ..ms, s_overshoot_low: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "d_overshoot_high" =>
+                match
+                  parse_spec_triplet(Voltage, "[Model Spec] D_overshoot_high") {
+                  Ok(tr) => { ..ms, d_overshoot_high: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "d_overshoot_low" =>
+                match
+                  parse_spec_triplet(Voltage, "[Model Spec] D_overshoot_low") {
+                  Ok(tr) => { ..ms, d_overshoot_low: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "d_overshoot_time" =>
+                match
+                  parse_spec_triplet(Time, "[Model Spec] D_overshoot_time") {
+                  Ok(tr) => { ..ms, d_overshoot_time: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "pulse_high" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Pulse_high") {
+                  Ok(tr) => { ..ms, pulse_high: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "pulse_low" =>
+                match parse_spec_triplet(Voltage, "[Model Spec] Pulse_low") {
+                  Ok(tr) => { ..ms, pulse_low: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              "pulse_time" =>
+                match parse_spec_triplet(Time, "[Model Spec] Pulse_time") {
+                  Ok(tr) => { ..ms, pulse_time: Some(tr), }
+                  Err(e) => return Err(e)
+                }
+              _ =>
+                return Err(
+                  SyntaxError(
+                    line_no,
+                    "Unknown [Model Spec] sub-parameter '" + raw_k + "'",
+                  ),
+                )
+            }
+            mb.model_spec = Some(updated)
+          }
           None =>
             return Err(
               SyntaxError(line_no, "Internal parser error: missing model"),
@@ -1577,6 +2037,17 @@ pub fn parse_ibis(
         match cur_model {
           Some(mb) => {
             let toks = split_ws(cleaned)
+            let cur_len = match kind {
+              IvPulldown => mb.pulldown.length()
+              IvPullup => mb.pullup.length()
+              IvGndClamp => mb.gnd_clamp.length()
+              IvPowerClamp => mb.power_clamp.length()
+            }
+            if cur_len == 0 &&
+              toks.length() > 0 &&
+              to_lower_ascii(toks[0]) == "voltage" {
+              continue
+            }
             if toks.length() != 4 {
               return Err(
                 SyntaxError(
@@ -1735,8 +2206,33 @@ pub fn parse_ibis(
         }
       SecWaveform =>
         match cur_wf {
-          Some(wb) =>
-            match parse_key_value_assign(cleaned) {
+          Some(wb) => {
+            let mut cached_toks : Array[String]? = None
+            let kv_opt : (String, String)? = match
+              parse_key_value_assign(cleaned) {
+              Some(p) => Some(p)
+              None => {
+                let ts = split_ws(cleaned)
+                cached_toks = Some(ts)
+                if ts.length() == 2 {
+                  match to_lower_ascii(ts[0]) {
+                    "r_fixture"
+                    | "v_fixture"
+                    | "v_fixture_min"
+                    | "v_fixture_max"
+                    | "c_fixture"
+                    | "l_fixture"
+                    | "r_dut"
+                    | "l_dut"
+                    | "c_dut" => Some((ts[0], ts[1]))
+                    _ => None
+                  }
+                } else {
+                  None
+                }
+              }
+            }
+            match kv_opt {
               Some((raw_k, raw_v)) => {
                 if wb.points.length() > 0 {
                   return Err(
@@ -1828,7 +2324,15 @@ pub fn parse_ibis(
                 }
               }
               None => {
-                let toks = split_ws(cleaned)
+                let toks = match cached_toks {
+                  Some(ts) => ts
+                  None => split_ws(cleaned)
+                }
+                if wb.points.length() == 0 &&
+                  toks.length() > 0 &&
+                  to_lower_ascii(toks[0]) == "time" {
+                  continue
+                }
                 if toks.length() != 4 {
                   return Err(
                     SyntaxError(
@@ -1882,6 +2386,7 @@ pub fn parse_ibis(
                 wb.points.push({ time, v_typ, v_min, v_max, })
               }
             }
+          }
           None =>
             return Err(
               SyntaxError(line_no, "Internal parser error: missing waveform"),
@@ -1895,6 +2400,10 @@ pub fn parse_ibis(
     return Err(MissingRequiredSection("[End]"))
   }
   match flush_component() {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match flush_model_selector() {
     Err(e) => return Err(e)
     Ok(_) => ()
   }
@@ -1935,14 +2444,42 @@ pub fn parse_ibis(
       copyright,
     },
     components,
+    model_selectors,
     models,
   }
 
   if check_pin_refs {
+    for ms in file.model_selectors {
+      if file.find_model(ms.name) is Some(_) {
+        return Err(
+          InvalidModelReference(
+            ms.name,
+            "[Model Selector] name '" +
+            ms.name +
+            "' collides with a [Model] of the same name",
+          ),
+        )
+      }
+      for ent in ms.entries {
+        if file.find_model(ent.model_name) is None {
+          return Err(
+            InvalidModelReference(
+              ms.name + "." + ent.model_name,
+              "[Model Selector] '" +
+              ms.name +
+              "' references undefined [Model] '" +
+              ent.model_name +
+              "'",
+            ),
+          )
+        }
+      }
+    }
     for comp in file.components {
       for pin in comp.pins {
         if !is_reserved_pin_model(pin.model_name) &&
-          file.find_model(pin.model_name) is None {
+          file.find_model(pin.model_name) is None &&
+          file.find_model_selector(pin.model_name) is None {
           return Err(
             InvalidModelReference(
               comp.name + "." + pin.pin_name,
@@ -1950,7 +2487,7 @@ pub fn parse_ibis(
               pin.pin_name +
               "' (" +
               pin.signal_name +
-              ") references undefined [Model] '" +
+              ") references undefined [Model] or [Model Selector] '" +
               pin.model_name +
               "'",
             ),

@@ -387,6 +387,9 @@ def main() -> int:
         ("sstl18_fast.ibs", "SSTL18_FAST", "low", 50.0, 1.8),
         ("i2c_opendrain.ibs", "I2C_OD", "low", 1000.0, 3.3),
         ("i2c_opendrain.ibs", "I2C_OD", "high", 1000.0, 3.3),
+        ("ddr3_selector.ibs", "DDR3_DQ_40OHM", "high", 50.0, 0.75),
+        ("ddr3_selector.ibs", "DDR3_DQ_60OHM", "low", 50.0, 0.75),
+        ("ddr3_selector.ibs", "SMBUS_IO", "low", 1000.0, 1.5),
     ]
     max_dc_v_err = 0.0
     max_dc_i_err = 0.0
@@ -407,7 +410,7 @@ def main() -> int:
     assert max_dc_v_err < 1e-11 and max_dc_i_err < 1e-11
     print(f"[3/6] PASS DC load-line SciPy brentq parity ({dc_checks} solves, max V err={max_dc_v_err:.3e} V, max I err={max_dc_i_err:.3e} A)")
 
-    # 4. Exact V-t vs I-V steady-state endpoint verification across all 6 fixtures
+    # 4. Exact V-t vs I-V steady-state endpoint verification across all 7 fixtures
     max_vt_dc_err = 0.0
     vt_checks = 0
     for fname in (
@@ -415,6 +418,7 @@ def main() -> int:
         "cmos33_io_si_twin.ibs",
         "sstl18_fast.ibs",
         "i2c_opendrain.ibs",
+        "ddr3_selector.ibs",
         "defect_vt_mismatch.ibs",
         "defect_nonmonotonic.ibs",
     ):
@@ -437,7 +441,7 @@ def main() -> int:
             )
             vt_checks += 1
     assert max_vt_dc_err < 1e-11
-    print(f"[4/6] PASS V-t DC endpoint SciPy parity ({vt_checks} waveform-corners across 6 fixtures, max err={max_vt_dc_err:.3e} V)")
+    print(f"[4/6] PASS V-t DC endpoint SciPy parity ({vt_checks} waveform-corners across 7 fixtures, max err={max_vt_dc_err:.3e} V)")
 
     # 5. Exact nonlinear Bergeron transmission-line reflection verification against SciPy oracle
     berg_cases = [
@@ -447,6 +451,8 @@ def main() -> int:
         ("sstl18_fast.ibs", "SSTL18_FAST", "SSTL18_RX", 65.0, 0.8, 14, "falling", None, None),
         ("sstl18_fast.ibs", "SSTL18_FAST", "SSTL18_RX", 65.0, 0.8, 14, "rising", 65.0, 0.9),
         ("i2c_opendrain.ibs", "I2C_OD", "I2C_OD", 50.0, 1.0, 12, "falling", 1000.0, 3.3),
+        ("ddr3_selector.ibs", "DDR3_DQ_40OHM", "DDR3_DQ_60OHM", 60.0, 0.7, 14, "rising", None, None),
+        ("ddr3_selector.ibs", "DDR3_DQ_40OHM", "DDR3_DQ_60OHM", 60.0, 0.7, 14, "rising", 60.0, 0.75),
     ]
     max_berg_v_err = 0.0
     max_berg_i_err = 0.0
@@ -491,7 +497,7 @@ def main() -> int:
                 berg_bounce_checks += 1
     assert max_berg_v_err < 1e-11 and max_berg_i_err < 1e-11
     print(
-        f"[5/6] PASS Bergeron SciPy oracle parity ({berg_bounce_checks} wave-bounce steps across 18 corner-runs, "
+        f"[5/6] PASS Bergeron SciPy oracle parity ({berg_bounce_checks} wave-bounce steps across {len(berg_cases) * 3} corner-runs, "
         f"max V err={max_berg_v_err:.3e} V, max I err={max_berg_i_err:.3e} A)"
     )
 
@@ -508,7 +514,7 @@ def main() -> int:
         )
         assert proc.returncode == 0, (target, proc.stdout, proc.stderr)
         rows = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
-        assert len(rows) == 6, (target, len(rows))
+        assert len(rows) == 7, (target, len(rows))
         backend_rows[target] = rows
 
     max_xbackend_drift = 0.0
@@ -522,7 +528,7 @@ def main() -> int:
                 else:
                     assert v_base == v_cur, (target, r_base["fixture"], k, v_base, v_cur)
     assert max_xbackend_drift < 1e-13
-    print(f"[6/6] PASS 3-backend cross-parity (js vs wasm-gc vs native, 6 fixtures, max float drift={max_xbackend_drift:.3e})")
+    print(f"[6/6] PASS 3-backend cross-parity (js vs wasm-gc vs native, 7 fixtures, max float drift={max_xbackend_drift:.3e})")
     return 0
 
 

@@ -16,8 +16,12 @@ pub fn simulate_bergeron(
   if config.bounces < 2 || config.bounces > 2000 {
     return Err(InvalidParameter("Bergeron bounces must be within 2..=2000"))
   }
-  if config.settle_band_v <= 0.0 {
-    return Err(InvalidParameter("Bergeron settle_band_v must be > 0"))
+  if config.settle_band_v.is_nan() ||
+    config.settle_band_v.is_inf() ||
+    config.settle_band_v <= 0.0 {
+    return Err(
+      InvalidParameter("Bergeron settle_band_v must be finite and > 0"),
+    )
   }
   let rx_term : (Double, Double)? = match
     (config.rx_r_term_ohm, config.rx_v_term_v) {
@@ -37,6 +41,28 @@ pub fn simulate_bergeron(
           "rx_r_term_ohm and rx_v_term_v must both be provided or both omitted",
         ),
       )
+  }
+  if driver.model_type.is_open_drain() &&
+    driver.pullup.length() == 0 &&
+    rx_term is None {
+    return Err(
+      InvalidParameter(
+        "Open-drain/open-sink driver '" +
+        driver.name +
+        "' requires external pull-up termination (rx_r_term_ohm, rx_v_term_v) to avoid a floating High state",
+      ),
+    )
+  }
+  if driver.model_type.is_open_source() &&
+    driver.pulldown.length() == 0 &&
+    rx_term is None {
+    return Err(
+      InvalidParameter(
+        "Open-source driver '" +
+        driver.name +
+        "' requires external pull-down termination (rx_r_term_ohm, rx_v_term_v) to avoid a floating Low state",
+      ),
+    )
   }
 
   let (init_state, final_state) = match config.edge {
@@ -201,12 +227,14 @@ pub fn simulate_bergeron(
   let undershoot_v = max_f(0.0, v_low_ref - v_rx_min)
 
   // Receiver logic threshold (Vinh / Vinl) crossing & ringback margin analysis
+  let eff_vinl = model_vinl_at(receiver, corner)
+  let eff_vinh = model_vinh_at(receiver, corner)
   let mut first_crossing : Double? = None
   let mut ringback_violation = false
   let mut ringback_margin : Double? = None
   match config.edge {
     Rising =>
-      match receiver.vinh {
+      match eff_vinh {
         Some(vinh) => {
           let mut cross_idx = -1
           for i in 0..<rx_volts.length() {
@@ -229,7 +257,7 @@ pub fn simulate_bergeron(
         None => ()
       }
     Falling =>
-      match receiver.vinl {
+      match eff_vinl {
         Some(vinl) => {
           let mut cross_idx = -1
           for i in 0..<rx_volts.length() {
@@ -251,6 +279,31 @@ pub fn simulate_bergeron(
         }
         None => ()
       }
+  }
+
+  // Optional [Model Spec] static overshoot high / low limit compliance check
+  let (spec_hi_lim, spec_lo_lim) : (Double?, Double?) = match
+    receiver.model_spec {
+    Some(ms) =>
+      (
+        match ms.s_overshoot_high {
+          Some(tr) => Some(tr.at(corner))
+          None => None
+        },
+        match ms.s_overshoot_low {
+          Some(tr) => Some(tr.at(corner))
+          None => None
+        },
+      )
+    None => (None, None)
+  }
+  let spec_hi_viol = match spec_hi_lim {
+    Some(lim) => v_rx_max > lim + 1.0e-9
+    None => false
+  }
+  let spec_lo_viol = match spec_lo_lim {
+    Some(lim) => v_rx_min < lim - 1.0e-9
+    None => false
   }
 
   // Settling time: earliest receiver bounce after which |V_rx - V_steady| <= settle_band_v
@@ -289,8 +342,12 @@ pub fn simulate_bergeron(
     ringback_margin_v: ringback_margin,
     settling_time_s: settling_time,
     final_residual_v: final_residual,
-    vinl_v: receiver.vinl,
-    vinh_v: receiver.vinh,
+    vinl_v: eff_vinl,
+    vinh_v: eff_vinh,
+    spec_overshoot_high_limit_v: spec_hi_lim,
+    spec_overshoot_low_limit_v: spec_lo_lim,
+    spec_overshoot_high_violation: spec_hi_viol,
+    spec_overshoot_low_violation: spec_lo_viol,
     bounces,
   })
 }

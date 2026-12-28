@@ -111,3 +111,22 @@ test "readme pure moonbit svg dashboard and standalone offline html report" {
   assert_true(html.contains("</html>"))
 }
 ```
+
+## 5. Programmable `[Model Selector]`, `[Model Spec]` Limits & Fail-Closed Open-Drain Guard
+
+```mbt check
+///|
+test "readme model selector, model spec overshoot limits, and open-drain termination guard" {
+  let ddr = @ibis.load_builtin_fixture("ddr3_selector").unwrap()
+  let sel = ddr.find_model_selector("DDR3_DQ_SEL").unwrap()
+  assert_eq(sel.entries.length(), 2)
+  assert_true(@ibis.audit_ibis(ddr).certified)
+
+  // Open-drain driver without external pull-up fails closed instead of returning a floating node
+  let smbus = ddr.find_model("SMBUS_IO").unwrap()
+  assert_true(
+    @ibis.simulate_bergeron(smbus, smbus, @ibis.BergeronConfig::default())
+    is Err(InvalidParameter(_)),
+  )
+}
+```

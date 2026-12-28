@@ -70,6 +70,32 @@ pub fn model_gnd_clamp_ref(model : IbisModel, corner : Corner) -> Double {
 }
 
 ///|
+/// Return effective receiver `Vinh` at `corner`, preferring `[Model Spec]` over `[Model]` scalar `Vinh`.
+pub fn model_vinh_at(model : IbisModel, corner : Corner) -> Double? {
+  match model.model_spec {
+    Some(ms) =>
+      match ms.vinh {
+        Some(tr) => Some(tr.at(corner))
+        None => model.vinh
+      }
+    None => model.vinh
+  }
+}
+
+///|
+/// Return effective receiver `Vinl` at `corner`, preferring `[Model Spec]` over `[Model]` scalar `Vinl`.
+pub fn model_vinl_at(model : IbisModel, corner : Corner) -> Double? {
+  match model.model_spec {
+    Some(ms) =>
+      match ms.vinl {
+        Some(tr) => Some(tr.at(corner))
+        None => model.vinl
+      }
+    None => model.vinl
+  }
+}
+
+///|
 /// Return the nominal supply voltage `Vcc` for `model` at `corner`.
 pub fn model_supply_voltage(model : IbisModel, corner : Corner) -> Double {
   match model.voltage_range {
@@ -108,6 +134,9 @@ pub fn eval_iv_table(
       let v1 = points[1].voltage
       let i0 = points[0].current_at(corner)
       let i1 = points[1].current_at(corner)
+      if v1 == v0 {
+        return i0
+      }
       return i0 + (v_table - v0) * (i1 - i0) / (v1 - v0)
     }
     if v_table >= points[n - 1].voltage {
@@ -115,6 +144,9 @@ pub fn eval_iv_table(
       let v1 = points[n - 1].voltage
       let i0 = points[n - 2].current_at(corner)
       let i1 = points[n - 1].current_at(corner)
+      if v1 == v0 {
+        return i1
+      }
       return i1 + (v_table - v1) * (i1 - i0) / (v1 - v0)
     }
     let mut lo = 0
@@ -131,6 +163,9 @@ pub fn eval_iv_table(
     let v1 = points[hi].voltage
     let i0 = points[lo].current_at(corner)
     let i1 = points[hi].current_at(corner)
+    if v1 == v0 {
+      return i0
+    }
     i0 + (v_table - v0) * (i1 - i0) / (v1 - v0)
   } else {
     // Strictly descending voltage table
@@ -139,6 +174,9 @@ pub fn eval_iv_table(
       let v1 = points[1].voltage
       let i0 = points[0].current_at(corner)
       let i1 = points[1].current_at(corner)
+      if v1 == v0 {
+        return i0
+      }
       return i0 + (v_table - v0) * (i1 - i0) / (v1 - v0)
     }
     if v_table <= points[n - 1].voltage {
@@ -146,6 +184,9 @@ pub fn eval_iv_table(
       let v1 = points[n - 1].voltage
       let i0 = points[n - 2].current_at(corner)
       let i1 = points[n - 1].current_at(corner)
+      if v1 == v0 {
+        return i1
+      }
       return i1 + (v_table - v1) * (i1 - i0) / (v1 - v0)
     }
     let mut lo = 0
@@ -162,6 +203,9 @@ pub fn eval_iv_table(
     let v1 = points[hi].voltage
     let i0 = points[lo].current_at(corner)
     let i1 = points[hi].current_at(corner)
+    if v1 == v0 {
+      return i0
+    }
     i0 + (v_table - v0) * (i1 - i0) / (v1 - v0)
   }
 }
@@ -198,6 +242,9 @@ pub fn eval_vt_waveform(
   let t1 = pts[hi].time
   let v0 = pts[lo].voltage_at(corner)
   let v1 = pts[hi].voltage_at(corner)
+  if t1 == t0 {
+    return v0
+  }
   v0 + (t_s - t0) * (v1 - v0) / (t1 - t0)
 }
 
@@ -335,6 +382,13 @@ fn brent_solve(
     b = b + span
     fa = f(a)
     fb = f(b)
+    if fa.is_nan() || fb.is_nan() || fa.is_inf() || fb.is_inf() {
+      return Err(
+        SolverFailure(
+          "Non-finite residual encountered while expanding DC bracket",
+        ),
+      )
+    }
     expand = expand + 1
   }
 
@@ -471,8 +525,8 @@ pub fn solve_waveform_dc_endpoint(
   v_fixture : Double,
   r_dut~ : Double = 0.0,
 ) -> Result[Double, IbisError] {
-  if r_dut < 0.0 {
-    return Err(InvalidParameter("r_dut must be >= 0"))
+  if r_dut.is_nan() || r_dut.is_inf() || r_dut < 0.0 {
+    return Err(InvalidParameter("r_dut must be finite and >= 0"))
   }
   let total_r = r_fixture + r_dut
   match solve_dc_operating_point(model, state, corner, total_r, v_fixture) {

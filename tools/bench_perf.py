@@ -38,7 +38,7 @@ def artifact_cmd(target: str) -> list[str]:
 def main() -> int:
     print(
         "Release end-to-end benchmark: cmd/audit_suite "
-        "(6 full IBIS fixtures: parse + round-trip + 3-corner IBISCHK audit + 2x3-corner Bergeron, median of 5 runs)"
+        "(7 full IBIS fixtures: parse + round-trip + 3-corner IBISCHK audit + 2x3-corner Bergeron, median of 5 runs)"
     )
     for target in ("js", "wasm-gc", "native"):
         cmd = artifact_cmd(target)

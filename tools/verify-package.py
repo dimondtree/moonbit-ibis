@@ -40,6 +40,7 @@ REQUIRED = (
     "examples/cmos33_io_si_twin.ibs",
     "examples/sstl18_fast.ibs",
     "examples/i2c_opendrain.ibs",
+    "examples/ddr3_selector.ibs",
     "examples/defect_vt_mismatch.ibs",
     "examples/defect_nonmonotonic.ibs",
 )

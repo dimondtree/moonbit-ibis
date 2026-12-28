@@ -247,9 +247,9 @@ pub fn format_ibis(file : IbisFile) -> String {
         sb.write_string("  ")
         sb.write_string(dp.inv_pin)
         sb.write_string("  ")
-        sb.write_string(format_ibis_double(dp.vdiff))
+        sb.write_string(format_ibis_optional(dp.vdiff))
         sb.write_string("  ")
-        sb.write_string(format_ibis_double(dp.tdelay_typ))
+        sb.write_string(format_ibis_optional(dp.tdelay_typ))
         sb.write_string("  ")
         sb.write_string(format_ibis_optional(dp.tdelay_min))
         sb.write_string("  ")
@@ -258,6 +258,21 @@ pub fn format_ibis(file : IbisFile) -> String {
       }
       sb.write_char('\n')
     }
+  }
+
+  for ms in file.model_selectors {
+    sb.write_string("[Model Selector]  ")
+    sb.write_string(ms.name)
+    sb.write_char('\n')
+    for ent in ms.entries {
+      sb.write_string(ent.model_name)
+      if ent.description != "" {
+        sb.write_string("  ")
+        sb.write_string(ent.description)
+      }
+      sb.write_char('\n')
+    }
+    sb.write_char('\n')
   }
 
   for m in file.models {
@@ -332,7 +347,87 @@ pub fn format_ibis(file : IbisFile) -> String {
       None => ()
     }
     write_triplet_line(sb, "C_comp  ", m.c_comp)
+    match m.c_comp_pullup {
+      Some(tr) => write_triplet_line(sb, "C_comp_pullup  ", tr)
+      None => ()
+    }
+    match m.c_comp_pulldown {
+      Some(tr) => write_triplet_line(sb, "C_comp_pulldown  ", tr)
+      None => ()
+    }
+    match m.c_comp_power_clamp {
+      Some(tr) => write_triplet_line(sb, "C_comp_power_clamp  ", tr)
+      None => ()
+    }
+    match m.c_comp_gnd_clamp {
+      Some(tr) => write_triplet_line(sb, "C_comp_gnd_clamp  ", tr)
+      None => ()
+    }
     sb.write_char('\n')
+
+    match m.model_spec {
+      Some(ms) => {
+        sb.write_string("[Model Spec]\n")
+        match ms.vinl {
+          Some(tr) => write_triplet_line(sb, "Vinl  ", tr)
+          None => ()
+        }
+        match ms.vinh {
+          Some(tr) => write_triplet_line(sb, "Vinh  ", tr)
+          None => ()
+        }
+        match ms.vmeas {
+          Some(tr) => write_triplet_line(sb, "Vmeas  ", tr)
+          None => ()
+        }
+        match ms.vref {
+          Some(tr) => write_triplet_line(sb, "Vref  ", tr)
+          None => ()
+        }
+        match ms.cref {
+          Some(tr) => write_triplet_line(sb, "Cref  ", tr)
+          None => ()
+        }
+        match ms.rref {
+          Some(tr) => write_triplet_line(sb, "Rref  ", tr)
+          None => ()
+        }
+        match ms.s_overshoot_high {
+          Some(tr) => write_triplet_line(sb, "S_overshoot_high  ", tr)
+          None => ()
+        }
+        match ms.s_overshoot_low {
+          Some(tr) => write_triplet_line(sb, "S_overshoot_low  ", tr)
+          None => ()
+        }
+        match ms.d_overshoot_high {
+          Some(tr) => write_triplet_line(sb, "D_overshoot_high  ", tr)
+          None => ()
+        }
+        match ms.d_overshoot_low {
+          Some(tr) => write_triplet_line(sb, "D_overshoot_low  ", tr)
+          None => ()
+        }
+        match ms.d_overshoot_time {
+          Some(tr) => write_triplet_line(sb, "D_overshoot_time  ", tr)
+          None => ()
+        }
+        match ms.pulse_high {
+          Some(tr) => write_triplet_line(sb, "Pulse_high  ", tr)
+          None => ()
+        }
+        match ms.pulse_low {
+          Some(tr) => write_triplet_line(sb, "Pulse_low  ", tr)
+          None => ()
+        }
+        match ms.pulse_time {
+          Some(tr) => write_triplet_line(sb, "Pulse_time  ", tr)
+          None => ()
+        }
+        sb.write_char('\n')
+      }
+      None => ()
+    }
 
     match m.temperature_range {
       Some(tr) => write_triplet_line(sb, "[Temperature Range]  ", tr)
