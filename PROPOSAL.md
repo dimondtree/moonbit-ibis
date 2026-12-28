@@ -2,25 +2,25 @@
 
 ## 1. 项目名称
 
-MoonBit IBIS：纯 MoonBit ANSI/EIA-656 IBIS（`.ibs`）半导体引脚信号完整性模型编解码、IBISCHK 物理合规审计、非线性 DC 负载线求解与 Bergeron 传输线反射仿真库（模块名 `moonport/ibis`）
+MoonBit IBIS：纯 MoonBit ANSI/EIA-656 IBIS（`.ibs`）半导体引脚信号完整性模型编解码、IBISCHK 物理合规审计、非线性 DC 负载线求解与 Bergeron 传输线反射仿真库（模块名 `dimondtree/ibis`）
 
 ## 2. 项目简介
 
-MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI 的纯 MoonBit 1.0 Clean-Room 电子设计自动化（EDA）信号完整性（Signal Integrity, SI）核心库，面向 **ANSI/EIA-656 IBIS（I/O Buffer Information Specification）v3.2 / v4.2 / v5.1** 规范，完整实现了 Fail-Closed `.ibs` 词法/语法解析器与无损回写器（支持 9 档区分大小写 SI 单位前缀 0-ULP 指数折叠、自定义 `[Comment Char]`、`NA` 缺省角回退、UTF-8/UTF-16 BOM 与 CRLF、以及 `[Pullup]`/`[POWER Clamp]` 精确 VCC 相对电压坐标 $V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$）、**IBISCHK 风格物理合规审计器（`IbisAuditCertificate`）**、**分段线性 I-V 插值与 Brent 括号法非线性 DC 负载线求解器**、**含接收端 ESD 钳位二极管与可选并联端接的无损传输线 Bergeron 格点反射仿真器**、**快照回归比对工具（`diff_ibis`）**，以及**零依赖纯 MoonBit 三联 SVG 仪表盘与单文件离线 HTML 信号完整性审计报告渲染器**。项目全面支持 `js`、`wasm-gc`、`native` 三后端，已在 `moonc v1.0.0-rc3`（CI 下限 `>= 1.0.0-rc1`）下全量 `--deny-warn` 验证通过且库代码零 `unwrap()` 恐慌路径，并经独立 Python 3 + NumPy/SciPy（`scipy.optimize.brentq`、`scipy.interpolate.interp1d`）预言机交叉验证，DC 工作点、V-t 稳态端点与 252 步 Bergeron 反射波形最大偏差均 **`<= 1.377e-13 V`**，SI 单位换算与三后端浮点漂移均为 **`0.000e+00`**。
+MoonBit IBIS（`dimondtree/ibis`）是一个零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI 的纯 MoonBit 1.0 Clean-Room 电子设计自动化（EDA）信号完整性（Signal Integrity, SI）核心库，面向 **ANSI/EIA-656 IBIS（I/O Buffer Information Specification）v3.2 / v4.2 / v5.1** 规范，完整实现了 Fail-Closed `.ibs` 词法/语法解析器与无损回写器（支持 9 档区分大小写 SI 单位前缀 0-ULP 指数折叠、自定义 `[Comment Char]`、`NA` 缺省角回退、UTF-8/UTF-16 BOM 与 CRLF、以及 `[Pullup]`/`[POWER Clamp]` 精确 VCC 相对电压坐标 $V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$）、**IBISCHK 风格物理合规审计器（`IbisAuditCertificate`）**、**分段线性 I-V 插值与 Brent 括号法非线性 DC 负载线求解器**、**含接收端 ESD 钳位二极管与可选并联端接的无损传输线 Bergeron 格点反射仿真器**、**快照回归比对工具（`diff_ibis`）**，以及**零依赖纯 MoonBit 三联 SVG 仪表盘与单文件离线 HTML 信号完整性审计报告渲染器**。项目全面支持 `js`、`wasm-gc`、`native` 三后端，已在 `moonc v1.0.0-rc3`（CI 下限 `>= 1.0.0-rc1`）下全量 `--deny-warn` 验证通过且库代码零 `unwrap()` 恐慌路径，并经独立 Python 3 + NumPy/SciPy（`scipy.optimize.brentq`、`scipy.interpolate.interp1d`）预言机交叉验证，DC 工作点、V-t 稳态端点与 252 步 Bergeron 反射波形最大偏差均 **`<= 1.377e-13 V`**，SI 单位换算与三后端浮点漂移均为 **`0.000e+00`**。
 
 ## 3. 项目方向与通用性说明
 
 - **方向**：EDA / 芯片与高速 PCB 信号完整性基础设施 / 科学数值计算 / 工业标准编解码与 CI 质量门禁。
-- **通用性抽象**：IBIS（ANSI/EIA-656）是全球半导体原厂发布芯片 I/O 缓冲器电气行为模型、供高速 PCB 工程师开展通道反射与过冲/下冲筛选的通用工业接口标准。`moonport/ibis` 不绑定单一芯片或单一接口，以标准 `IbisFile` / `IbisModel` / `WaveformTable` / `BergeronConfig` / `IbisAuditCertificate` 为统一抽象，覆盖全部 8 类标准 `Model_type`（`Input`、`Output`、`I/O`、`3-state`、`Open_drain`、`Open_sink`、`Open_source`、`Terminator`）与三 PVT 工艺角（`Typ`/`Min`/`Max`），既可作为纯 MoonBit 包编译到浏览器 Wasm-GC 或原生可执行文件，也可通过 `js/` CommonJS 导出与零依赖 Node CLI `tools/ibis.cjs`（`"schema": "moonbit.ibis.v1"`）直接接入半导体原厂 IBIS 模型发版 CI 与 PCB 布局前 SI 自动筛查流水线。
-- **生态查重记录（2026-12-25 核查）**：于 **2026-12-25** 对 `mooncakes.io` 全量 **4,130** 个注册包及 GitHub `language:MoonBit` 公开仓库执行概念与同义词全量检索（关键词：`ibis, ibischk, eia-656, signal-integrity, pullup, pulldown, rising-waveform, bergeron`）。检索结果：**`mooncakes.io` 中 IBIS（`.ibs`）/ 半导体 I/O 缓冲器行为模型包数量为 0，GitHub `language:MoonBit` 仓库数量为 0**。
+- **通用性抽象**：IBIS（ANSI/EIA-656）是全球半导体原厂发布芯片 I/O 缓冲器电气行为模型、供高速 PCB 工程师开展通道反射与过冲/下冲筛选的通用工业接口标准。`dimondtree/ibis` 不绑定单一芯片或单一接口，以标准 `IbisFile` / `IbisModel` / `WaveformTable` / `BergeronConfig` / `IbisAuditCertificate` 为统一抽象，覆盖全部 8 类标准 `Model_type`（`Input`、`Output`、`I/O`、`3-state`、`Open_drain`、`Open_sink`、`Open_source`、`Terminator`）与三 PVT 工艺角（`Typ`/`Min`/`Max`），既可作为纯 MoonBit 包编译到浏览器 Wasm-GC 或原生可执行文件，也可通过 `js/` CommonJS 导出与零依赖 Node CLI `tools/ibis.cjs`（`"schema": "moonbit.ibis.v1"`）直接接入半导体原厂 IBIS 模型发版 CI 与 PCB 布局前 SI 自动筛查流水线。
+- **生态查重记录（2026-12-28 核查）**：于 **2026-12-28** 对 `mooncakes.io` 全量 **4,936** 个注册包及 GitHub `language:MoonBit` 公开仓库执行概念与同义词全量检索（关键词：`ibis, ibischk, eia-656, signal-integrity, pullup, pulldown, rising-waveform, bergeron`）。检索结果：**`mooncakes.io` 中 IBIS（`.ibs`）/ 半导体 I/O 缓冲器行为模型包数量为 0，GitHub `language:MoonBit` 仓库数量为 0**（检索仅命中 Markdown 解析器对 `pulldown-cmark` 的词法匹配以及片内 SPEF 寄生 RC 分析包 `alicedhaha/moonrcinspect`，见下表对比）。
 - **相邻包对比与芯片到板级 EDA 信号完整性生态衔接表**：
 
-| 生态包 / 工具 | 所属 EDA 环节 | 核心输入与算法能力 | 与 `moonport/ibis@0.1.0` 的差异与协同衔接方式 |
+| 生态包 / 工具 | 所属 EDA 环节 | 核心输入与算法能力 | 与 `dimondtree/ibis@0.1.0` 的差异与协同衔接方式 |
 |---|---|---|---|
-| `SongYZZZ/moon-liberty@0.5.0` & `yesuifengliu/sta@0.1.0` | 片内逻辑综合与静态时序分析（STA） | 解析 Liberty `.lib` NLDM 查表单元延迟并做片内路径时序分析 | 面向片内标准单元门级延迟，不建模片外 I/O 引脚非线性 I-V/V-t 与 PCB 传输线反射；与 `moonport/ibis` 分别负责片内 STA 与片外 I/O 引脚 SI 签核 |
+| `SongYZZZ/moon-liberty@0.5.0` & `yesuifengliu/sta@0.1.0` | 片内逻辑综合与静态时序分析（STA） | 解析 Liberty `.lib` NLDM 查表单元延迟并做片内路径时序分析 | 面向片内标准单元门级延迟，不建模片外 I/O 引脚非线性 I-V/V-t 与 PCB 传输线反射；与 `dimondtree/ibis` 分别负责片内 STA 与片外 I/O 引脚 SI 签核 |
 | `alicedhaha/moonrcinspect@0.2.1` | 片内寄生 RC 网络（SPEF）分析 | 解析 SPEF 寄生电阻/电容网络并评估片内互连延时 | 聚焦片内 RC 互联寄生参数提取与分析，不涉及 ANSI/EIA-656 引脚封装模型与传输线行波反射 |
-| `guolei-dev/touchstone@0.2.1` | 高速通道 / 射频 S 参数（`.sNp`） | 解析 Touchstone 多端口频域散射参数与无源性检验 | 在芯片到板级高速互连链路中，`moonport/ibis` 提供收发端非线性芯片驱动/接收端模型，与 `guolei-dev/touchstone` 所描述的 PCB 通道模型构成上下游互补 |
-| **`moonport/ibis@0.1.0`（本项目）** | **芯片引脚 I/O 模型质检与板级 SI 预筛选** | **ANSI/EIA-656 `.ibs` 编解码、IBISCHK 物理审计、Brent DC 求解、Bergeron 传输线反射仿真与 SVG/HTML 报告** | **补齐片外半导体引脚建模与高速板级反射评估环节，支持 Wasm-GC / Node / Native 免商业 SPICE 许可运行** |
+| `guolei-dev/touchstone@0.2.1` | 高速通道 / 射频 S 参数（`.sNp`） | 解析 Touchstone 多端口频域散射参数与无源性检验 | 在芯片到板级高速互连链路中，`dimondtree/ibis` 提供收发端非线性芯片驱动/接收端模型，与 `guolei-dev/touchstone` 所描述的 PCB 通道模型构成上下游互补 |
+| **`dimondtree/ibis@0.1.0`（本项目）** | **芯片引脚 I/O 模型质检与板级 SI 预筛选** | **ANSI/EIA-656 `.ibs` 编解码、IBISCHK 物理审计、Brent DC 求解、Bergeron 传输线反射仿真与 SVG/HTML 报告** | **补齐片外半导体引脚建模与高速板级反射评估环节，支持 Wasm-GC / Node / Native 免商业 SPICE 许可运行** |
 
 - **真实落地场景**：（1）半导体原厂 / IP 团队在发布 `.ibs` 文件前的自动化 CI 质量门禁（自动拦截 V-t 端点与 I-V 负载线不一致、负阻非单调毛刺、扫描电压覆盖不足与悬空引脚引用）；（2）高速 PCB 硬件工程师在布局前无需商业 SPICE 许可证，即可在浏览器 Wasm-GC、Node.js 或原生终端中对 3.3V CMOS、1.8V SSTL/DDR、Open-Drain I2C 链路执行三 PVT 角 Bergeron 过冲/下冲、ESD 钳位电流与 `Vinh`/`Vinl` 回沟违例（ringback）快速筛查。
 
@@ -85,6 +85,6 @@ MoonBit IBIS（`moonport/ibis`）是一个零第三方运行时依赖（仅依�
 
 ## 8. GitHub 仓库、Mooncakes 包与提交记录
 
-- **目标 GitHub 仓库**：`https://github.com/moonport/moonbit-ibis`
-- **Mooncakes 包状态**：当前 `moon.mod` 中的 `moonport/ibis@0.1.0` 为本地提交前占位命名空间（尚未发布至 `mooncakes.io`，待绑定正式账号并完成 `moon publish` 实发后支持正式命名空间安装）；本地已通过 `moon package --list`、`tools/verify-package.py` 与 `tools/ci-package.py` 9 项对抗变异归档检验。
-- **Git 提交记录与 CI**：`main` 分支按模块与验证里程碑规范提交 **11 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、9 变异打包门禁、27 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证。
+- **目标 GitHub 仓库**：`https://github.com/dimondtree/moonbit-ibis`
+- **Mooncakes 包状态**：`moon.mod` 已绑定正式命名空间 `dimondtree/ibis@0.1.0`（待完成 `moon publish` 实发至 `mooncakes.io` 后回填在线文档链接与安装说明）；本地已通过 `moon package --list`、`tools/verify-package.py` 与 `tools/ci-package.py` 9 项对抗变异归档检验。
+- **Git 提交记录与 CI**：`main` 分支按模块与验证里程碑规范提交 **12 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、9 变异打包门禁、27 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证。

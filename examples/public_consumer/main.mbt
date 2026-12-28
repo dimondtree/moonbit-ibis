@@ -1,5 +1,5 @@
 ///|
-/// Standalone external consumer verifying the public API surface of `moonport/ibis@0.1.0`
+/// Standalone external consumer verifying the public API surface of `dimondtree/ibis@0.1.0`
 /// across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`) backends.
 fn main {
   let cmos = @ibis.load_builtin_fixture("cmos33_io").unwrap()

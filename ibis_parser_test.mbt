@@ -13,7 +13,7 @@ fn sample_minimal_ibis() -> String {
     #|[Copyright]     Copyright 2026 MoonBit IBIS Contributors
     #|
     #|[Component]     U_MINI
-    #|[Manufacturer]  MoonPort Test Semi
+    #|[Manufacturer]  MoonBit Test Semi
     #|[Package]
     #|variable        typ      min      max
     #|R_pkg           150mohm  100mohm  250mohm
@@ -154,7 +154,7 @@ test "custom [Comment Char], UTF-8 BOM, CRLF, and UTF-16 LE/BE BOM support" {
     #|[File Name] custom_comment.ibs
     #|[File Rev] 1.0
     #|[Component] U1 ! inline comment
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.05 0.2 ! ohm
     #|L_pkg 1n 0.5n 2n

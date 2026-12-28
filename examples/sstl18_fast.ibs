@@ -10,7 +10,7 @@ Synthetic model for Signal Integrity verification.
 [Copyright]  Copyright 2026 MoonBit IBIS Contributors
 
 [Component]  MP18_DDR_PHY
-[Manufacturer]  MoonPort Semiconductor (Synthetic)
+[Manufacturer]  MoonBit Semiconductor (Synthetic)
 [Package]
 R_pkg  0.085  0.055  0.125
 L_pkg  1.35e-9  9.5e-10  1.95e-9

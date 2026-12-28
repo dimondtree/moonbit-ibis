@@ -27,7 +27,7 @@ fn linear_driver_ibis(r_on : Double, with_clamps : Bool) -> String {
     ""
   }
   "[IBIS Ver] 5.1\n[File Name] linear_test.ibs\n[File Rev] 1.0\n" +
-  "[Component] U_LIN\n[Manufacturer] MoonPort\n[Package]\n" +
+  "[Component] U_LIN\n[Manufacturer] MoonBit Semi\n[Package]\n" +
   "R_pkg 0.1 0.05 0.2\nL_pkg 1n 0.5n 2n\nC_pkg 1p 0.5p 2p\n" +
   "[Pin]\n1 DRV LIN_DRV\n2 RX LIN_RX\n" +
   "[Model] LIN_DRV\nModel_type I/O\nVinl = 0.8V\nVinh = 2.0V\nC_comp 2p 1p 3p\n" +

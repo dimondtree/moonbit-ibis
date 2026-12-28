@@ -1,10 +1,10 @@
 # Data, Specification, and Verification Provenance (`SOURCES.md`)
 
-All source files, reference standards, fixtures, and offline verification tools in `moonport/ibis` are classified below under the three-tier provenance taxonomy.
+All source files, reference standards, fixtures, and offline verification tools in `dimondtree/ibis` are classified below under the three-tier provenance taxonomy.
 
 ## 1. Technical Standards & Algorithms (Clean-Room Specification Implementation)
 
-| Artifact / Standard | Provenance Tier | Reference / Legal Basis | Scope Used in `moonport/ibis` |
+| Artifact / Standard | Provenance Tier | Reference / Legal Basis | Scope Used in `dimondtree/ibis` |
 |---|---|---|---|
 | ANSI/EIA-656 IBIS v3.2 / v4.2 / v5.1 Specification | Tier 3 — Public Technical Standard (Uncopyrightable Format/Equations) | IBIS Open Forum (`https://ibis.org/ver3.2/`, `https://ibis.org/ver4.2/`, `https://ibis.org/ver5.1/`) | `.ibs` lexical grammar, `[Comment Char]`, 9 SI scale suffixes (`T..f`), VCC-relative `[Pullup]`/`[POWER Clamp]` sign convention, `[Ramp]`, `[Rising/Falling Waveform]`, and IBISCHK-style DC endpoint / monotonicity rules. Clean-room implementation with zero copied code. |
 | Brent's Bracketed Root-Finding Algorithm | Tier 3 — Published Mathematical Algorithm | R. P. Brent, *Algorithms for Minimization without Derivatives* (Prentice-Hall, 1973) | Exact DC load-line and nonlinear Bergeron wave-intersection solver (`solver.mbt`). |
@@ -12,7 +12,7 @@ All source files, reference standards, fixtures, and offline verification tools 
 
 ## 2. Test Fixtures & Sample Models (`examples/` & `fixtures.mbt`)
 
-Every `.ibs` file shipped in this repository is **Tier 1 — Original Synthetic** (authored from first-principles transistor/diode analytical I-V and smooth hyperbolic-tangent V-t equations specifically for `moonport/ibis`, released under Apache-2.0). Zero third-party semiconductor vendor `.ibs` files are copied or bundled.
+Every `.ibs` file shipped in this repository is **Tier 1 — Original Synthetic** (authored from first-principles transistor/diode analytical I-V and smooth hyperbolic-tangent V-t equations specifically for `dimondtree/ibis`, released under Apache-2.0). Zero third-party semiconductor vendor `.ibs` files are copied or bundled.
 
 | File / Fixture | Provenance Tier | License | Engineering Purpose |
 |---|---|---|---|
@@ -27,4 +27,4 @@ Every `.ibs` file shipped in this repository is **Tier 1 — Original Synthetic*
 
 | Tool | Provenance Tier | License | Isolation Boundary |
 |---|---|---|---|
-| `verification/verify_oracle.py` | Tier 1 — Original Verification Script | Apache-2.0 | Uses installed Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) strictly offline as an independent numerical reference oracle during local tests and CI. Never linked into or packaged with `moonport/ibis`. |
+| `verification/verify_oracle.py` | Tier 1 — Original Verification Script | Apache-2.0 | Uses installed Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) strictly offline as an independent numerical reference oracle during local tests and CI. Never linked into or packaged with `dimondtree/ibis`. |

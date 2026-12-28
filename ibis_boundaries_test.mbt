@@ -129,7 +129,7 @@ test "[Diff Pin] 4-col and 6-col skew metadata, round-trip, and broken pin rejec
     #|[File Name] diff_skew.ibs
     #|[File Rev] 1.0
     #|[Component] U_LVDS
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.08 0.15
     #|L_pkg 1.5n 1.0n 2.0n
@@ -194,7 +194,7 @@ test "Open_drain, Open_source, 3-state, and Terminator audit requirements & DC b
     #|[File Name] model_types_audit.ibs
     #|[File Rev] 1.0
     #|[Component] U_MT
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n 1n 1n
@@ -499,9 +499,9 @@ test "next-line triplet keywords, multi-line metadata sections, and lossless rou
     #|Disclaimer A
     #|Disclaimer B
     #|[Copyright]
-    #|Copyright 2026 MoonPort
+    #|Copyright 2026 MoonBit IBIS Contributors
     #|[Component] U_META
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n  1n  1n
@@ -526,7 +526,10 @@ test "next-line triplet keywords, multi-line metadata sections, and lossless rou
   assert_eq(file.header.source, Some("MoonBit EDA Lab Suite B"))
   assert_eq(file.header.notes.length(), 2)
   assert_eq(file.header.disclaimer.length(), 2)
-  assert_eq(file.header.copyright, Some("Copyright 2026 MoonPort"))
+  assert_eq(
+    file.header.copyright,
+    Some("Copyright 2026 MoonBit IBIS Contributors"),
+  )
   assert_eq(file.models[0].temperature_range.unwrap().typ, 25.0)
   assert_eq(file.models[0].voltage_range.unwrap().typ, 3.3)
   assert_eq(@ibis.parse_ibis(@ibis.format_ibis(file)).unwrap(), file)
@@ -649,7 +652,7 @@ test "waveform fixture with R_dut, C_fixture, L_fixture, L_dut, C_dut parses and
     #|[File Name] full_fixture_params.ibs
     #|[File Rev] 1.0
     #|[Component] U_FIX
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n 1n 1n

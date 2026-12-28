@@ -11,7 +11,7 @@ Synthetic model for Signal Integrity verification and CI gating.
 [Copyright]  Copyright 2026 MoonBit IBIS Contributors
 
 [Component]  MP33_TRANSCEIVER
-[Manufacturer]  MoonPort Semiconductor (Synthetic)
+[Manufacturer]  MoonBit Semiconductor (Synthetic)
 [Package]
 R_pkg  0.145  0.095  0.22
 L_pkg  2.4e-9  1.6e-9  3.8e-9

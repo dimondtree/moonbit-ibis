@@ -450,7 +450,7 @@ fn build_cmos33_file(
     components: [
       {
         name: "MP33_TRANSCEIVER",
-        manufacturer: "MoonPort Semiconductor (Synthetic)",
+        manufacturer: "MoonBit Semiconductor (Synthetic)",
         package_spec: {
           r_pkg: { typ: 0.145, min: Some(0.095), max: Some(0.220), },
           l_pkg: { typ: 2.4e-9, min: Some(1.6e-9), max: Some(3.8e-9), },
@@ -694,7 +694,7 @@ fn build_sstl18_file() -> Result[IbisFile, IbisError] {
     components: [
       {
         name: "MP18_DDR_PHY",
-        manufacturer: "MoonPort Semiconductor (Synthetic)",
+        manufacturer: "MoonBit Semiconductor (Synthetic)",
         package_spec: {
           r_pkg: { typ: 0.085, min: Some(0.055), max: Some(0.125), },
           l_pkg: { typ: 1.35e-9, min: Some(0.95e-9), max: Some(1.95e-9), },
@@ -862,7 +862,7 @@ fn build_i2c_opendrain_file() -> Result[IbisFile, IbisError] {
     components: [
       {
         name: "MP33_I2C_CTRL",
-        manufacturer: "MoonPort Semiconductor (Synthetic)",
+        manufacturer: "MoonBit Semiconductor (Synthetic)",
         package_spec: {
           r_pkg: { typ: 0.18, min: Some(0.12), max: Some(0.28), },
           l_pkg: { typ: 3.1e-9, min: Some(2.0e-9), max: Some(4.5e-9), },

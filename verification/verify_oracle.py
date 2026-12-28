@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent Python 3 + NumPy + SciPy verification oracle for `moonport/ibis`.
+"""Independent Python 3 + NumPy + SciPy verification oracle for `dimondtree/ibis`.
 
 Verifies:
   1. Verbatim OSI Apache-2.0 LICENSE SHA-256 integrity.

@@ -1,10 +1,10 @@
-name = "moonport/ibis"
+name = "dimondtree/ibis"
 
 version = "0.1.0"
 
 readme = "README.md"
 
-repository = "https://github.com/moonport/moonbit-ibis"
+repository = "https://github.com/dimondtree/moonbit-ibis"
 
 license = "Apache-2.0"
 

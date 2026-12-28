@@ -1,4 +1,4 @@
-# MoonBit IBIS (`moonport/ibis`)
+# MoonBit IBIS (`dimondtree/ibis`)
 
 Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS (`.ibs`, Versions 3.2 / 4.2 / 5.1)** semiconductor I/O buffer behavioral model codec, **IBISCHK-style physical compliance auditor**, **exact nonlinear DC load-line solver**, **lossless transmission-line Bergeron reflection simulator**, and **offline SVG/HTML Signal Integrity visualization suite**.
 
@@ -7,7 +7,7 @@ Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS 
 - **Fail-closed engineering**: line-numbered syntax diagnostics, strict UTF-8 & UTF-16 LE/BE BOM decoding, 0-ULP decimal-exponent SI suffix folding (`T, G, M, k, m, u, n, p, f`), exact ANSI/EIA-656 VCC-relative `[Pullup]`/`[POWER Clamp]` coordinate sign convention ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), and anti-vacuous audit certificates.
 - **Independent SciPy oracle verification**: cross-checked against Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) to `<= 1.38e-13 V` across DC operating points, V-t endpoints, and 252 nonlinear Bergeron wave-bounce steps.
 
-> **Namespace status**: `moonport/ibis@0.1.0` is a local pre-submission namespace placeholder. After binding a formal `mooncakes.io` account and running `moon publish`, downstream projects will be able to install the published namespace via `moon add`.
+> **Namespace status**: `dimondtree/ibis@0.1.0` is bound in `moon.mod` and pending live `mooncakes.io` publication via `moon publish`.
 
 ---
 

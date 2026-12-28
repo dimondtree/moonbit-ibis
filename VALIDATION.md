@@ -1,6 +1,6 @@
 # MoonBit IBIS Validation & Verification Report (`VALIDATION.md`)
 
-This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `moonport/ibis@0.1.0`.
+This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `dimondtree/ibis@0.1.0`.
 
 ## 1. Toolchain & Build Environment
 

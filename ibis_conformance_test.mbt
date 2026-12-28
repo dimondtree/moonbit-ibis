@@ -5,7 +5,7 @@ test "all 8 ANSI/EIA-656 Model_type variants and NA corner fallback semantics" {
     #|[File Name] all_types.ibs
     #|[File Rev]  1.0
     #|[Component] U_TYPES
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg  0.1  NA   0.2
     #|L_pkg  1.0n NA   NA
@@ -134,7 +134,7 @@ test "split-rail [Pullup/Pulldown/Clamp Reference] non-zero voltage coordinate t
     #|[File Name] split_rail.ibs
     #|[File Rev] 1.0
     #|[Component] U_SPLIT
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n 1n 1n
@@ -210,7 +210,7 @@ test "audit detects clamp sign inversion, zero-crossing offset, ramp discrepancy
     #|[File Name] bad_clamp.ibs
     #|[File Rev] 1.0
     #|[Component] U1
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n 1n 1n
@@ -262,7 +262,7 @@ test "Bergeron ringback violation detection and invalid parameter guards" {
     #|[File Name] ringback.ibs
     #|[File Rev] 1.0
     #|[Component] U_RB
-    #|[Manufacturer] MoonPort
+    #|[Manufacturer] MoonBit Semi
     #|[Package]
     #|R_pkg 0.1 0.1 0.1
     #|L_pkg 1n 1n 1n
