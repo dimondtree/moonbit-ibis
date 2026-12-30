@@ -1,6 +1,9 @@
 # MoonBit IBIS Executable Public API Guide (`README.mbt.md`)
 
-All code blocks below are executable MoonBit documentation tests (`mbt check`) compiled and verified automatically by `moon test` across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`).
+- **Mooncakes Package**: [`dimondtree/ibis@0.2.2`](https://mooncakes.io/docs/dimondtree/ibis) (`Apache-2.0`, `moonc >= 1.0.0-rc3`)
+- **Install**: `moon add dimondtree/ibis@0.2.2`
+
+All code blocks below are executable MoonBit documentation tests (`mbt check`) compiled and verified automatically by `moon test` across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`) in both debug and `--release` modes.
 
 ## 1. ANSI/EIA-656 Parse, Lossless Round-Trip & 0-ULP SI Scaling Invariance
 

@@ -1,6 +1,10 @@
-# Exclude offline verification oracle, CI/benchmark Python scripts, hackathon proposal,
-# and standalone nested consumer workspace from the published Mooncakes package archive.
+# Exclude offline verification oracle, CI/benchmark Python scripts, build/cache dirs,
+# hackathon proposal, and standalone nested consumer workspace from the published Mooncakes archive.
 verification/
+_build/
+target/
+.mooncakes/
+.git/
 tools/*.py
 PROPOSAL.md
 examples/public_consumer/

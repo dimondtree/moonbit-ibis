@@ -670,7 +670,7 @@ pub fn render_si_svg(
         "V</text>\n",
       )
     }
-    _ => ()
+    (None, _) | (_, None) => ()
   }
 
   for g in 0..<=5 {

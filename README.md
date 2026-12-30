@@ -3,11 +3,29 @@
 Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS (`.ibs`, Versions 3.2 / 4.2 / 5.1)** semiconductor I/O buffer behavioral model codec, **IBISCHK-style physical compliance auditor**, **exact nonlinear DC load-line solver**, **lossless transmission-line Bergeron reflection simulator**, and **offline SVG/HTML Signal Integrity visualization suite**.
 
 - **Zero third-party runtime dependencies**: depends only on `moonbitlang/core` (`math`, `string`).
-- **3-Backend parity**: verified identically across `js`, `wasm-gc`, and `native` with `--deny-warn` on `moonc v1.0.0-rc3` (CI floor `>= 1.0.0-rc1`, 48 tests passing across all 3 targets, zero `unwrap()` panic calls in library code).
+- **3-Backend debug & `--release` parity**: verified identically across `js`, `wasm-gc`, and `native` in both debug and `--release` modes with `--deny-warn` on **`moonc >= 1.0.0-rc3`** (48 tests passing across all 6 target×mode runs; zero `unwrap()` / `panic()` / `abort()` / `Err(_) => ()` / `_ => ()` across all non-test `.mbt` files).
 - **Fail-closed engineering**: line-numbered syntax diagnostics, strict UTF-8 & UTF-16 LE/BE BOM decoding, zero-allocation UTF-16 hot-path lexing, 0-ULP decimal-exponent SI suffix folding (`T, G, M, k, m, u, n, p, f`), exact ANSI/EIA-656 VCC-relative `[Pullup]`/`[POWER Clamp]` coordinate sign convention ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), fail-closed Open-Drain/Open-Source floating-node guards, and anti-vacuous audit certificates.
 - **Independent SciPy oracle verification**: cross-checked against Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) to `<= 1.51e-13 V` across 30 DC operating points, 78 V-t endpoints, and 342 nonlinear Bergeron wave-bounce steps across all 7 fixtures.
 
-> **Published on mooncakes.io**: `dimondtree/ibis@0.2.1` is live at [mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) (`build_status: success`, `.moonignore` zero-leakage archive) — install via `moon add dimondtree/ibis@0.2.1` (verified green on GitHub Actions CI [Run 52668158187](https://github.com/dimondtree/moonbit-ibis/actions/runs/52668158187)).
+> **Published on mooncakes.io**: `dimondtree/ibis@0.2.2` — [https://mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) (`Apache-2.0`, `.moonignore` zero-leakage archive).
+>
+> ```bash
+> moon add dimondtree/ibis@0.2.2
+> ```
+
+---
+
+## Feature Matrix
+
+| Capability | Standard / Scope | Public API & CLI Entry | Verification |
+|---|---|---|---|
+| **ANSI/EIA-656 `.ibs` Codec** | v3.2 / v4.2 / v5.1, all 15 `Model_type`s, `[Model Selector]`, `[Model Spec]` (14 limits), split `C_comp_*`, `[Diff Pin]` (`NA` `vdiff`), UTF-8/UTF-16 BOM, 9 SI prefixes (0-ULP) | `parse_ibis`, `parse_ibis_bytes`, `format_ibis`, `tools/ibis.cjs inspect/format` | Lossless round-trip + `0.000e+00` SI-twin drift |
+| **IBISCHK-Style Physical Auditor** | Pin/Selector referential integrity, `[Model Spec]` limit order, sweep coverage, combined I-V negative-resistance detection, clamp passivity, V-t vs DC load-line endpoints, `[Ramp]` slew check | `audit_ibis`, `IbisAuditCertificate`, `tools/ibis.cjs audit` | `<= 1.51e-13 V` vs SciPy `brentq` (78 endpoints) |
+| **Nonlinear DC Load-Line Solver** | VCC-relative `[Pullup]`/`[POWER Clamp]` ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), ascending/descending I-V, auto-expanding Brent (`1e-13 V`), `R_dut` divider | `solve_dc_operating_point`, `solve_waveform_dc_endpoint`, `solve_driver_receiver_dc`, `tools/ibis.cjs dc-point` | `<= 1.10e-13 V` / `4.03e-16 A` vs SciPy (30 solves) |
+| **Bergeron Reflection Simulator** | Lossless `(Z0, Td)` lattice, nonlinear driver I-V + receiver ESD clamps, optional `(Rx_R, Rx_V)` termination, Open-Drain/Open-Source floating guard, overshoot/undershoot, `[Model Spec]` violation flags, `Vinh`/`Vinl` ringback | `simulate_bergeron`, `simulate_bergeron_all_corners`, `tools/ibis.cjs simulate` | `<= 4.99e-14 V` / `3.50e-16 A` vs SciPy (342 steps) |
+| **Snapshot Regression Diff** | Cross-version I-V, 50 Ω DC, V-t waveform & 3-corner Bergeron delta gate (auto pull-up for Open-Drain) | `diff_ibis`, `tools/ibis.cjs diff` | Exact `0.0` drift on SI twin & deterministic exit `3` |
+| **Offline SI Visualization** | Pure MoonBit XML-escaped 3-panel SVG dashboard & standalone single-file HTML SI Audit Report | `render_si_svg`, `render_html_report`, `cmd/render_svg`, `cmd/render_html`, `tools/ibis.cjs render-svg/render-html` | Byte-identical across `js`, `wasm-gc`, `native` |
+| **Packaging & Distribution Gate** | Verbatim OSI `Apache-2.0` (`11,358 B` LF), explicit `dimondtree` `NOTICE`, `.moonignore` excluding `verification/` & `.py` | `moon package --list`, `tools/ci-package.py` | Real archive + 11/11 adversarial mutants rejected |
 
 ---
 
@@ -37,14 +55,18 @@ Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS 
 
 ## Quick Start
 
-### Build, Test & Verify (All 3 Backends)
+### Build, Test & Verify (All 3 Backends, Debug & `--release`, `moonc >= 1.0.0-rc3`)
 
 ```bash
+python3 tools/check-moonc-version.py
 moon fmt --check
 moon check --target all --deny-warn
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target native --deny-warn
+moon test --target js --release --deny-warn
+moon test --target wasm-gc --release --deny-warn
+moon test --target native --release --deny-warn
 moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn

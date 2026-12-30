@@ -355,7 +355,7 @@ pub fn audit_ibis(
             "V)",
           )
         }
-      _ => ()
+      (None, _) | (_, None) => ()
     }
     match model.model_spec {
       Some(ms) =>
@@ -376,7 +376,7 @@ pub fn audit_ibis(
                   "V)",
                 )
               }
-            _ => ()
+            (None, _) | (_, None) => ()
           }
           match (ms.s_overshoot_low, ms.s_overshoot_high) {
             (Some(lo), Some(hi)) =>
@@ -393,7 +393,7 @@ pub fn audit_ibis(
                   "V)",
                 )
               }
-            _ => ()
+            (None, _) | (_, None) => ()
           }
           match (ms.d_overshoot_low, ms.d_overshoot_high) {
             (Some(lo), Some(hi)) =>
@@ -410,7 +410,7 @@ pub fn audit_ibis(
                   "V)",
                 )
               }
-            _ => ()
+            (None, _) | (_, None) => ()
           }
         }
       None => ()

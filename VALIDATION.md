@@ -1,16 +1,16 @@
 # MoonBit IBIS Validation & Verification Report (`VALIDATION.md`)
 
-This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `dimondtree/ibis@0.2.1`.
+This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `dimondtree/ibis@0.2.2`.
 
 ## 1. Toolchain & Build Environment
 
-- **Compiler**: `moonc v1.0.0-rc3+59b6157b9` (enforced via `tools/check-moonc-version.py`, floor `>= 1.0.0-rc1`)
-- **CLI / Runtime**: Node.js `v24.18.0`, Python `3.13.9` (NumPy + SciPy offline oracle), MinGW GCC `14.2.0`
-- **Targets verified**: `js`, `wasm-gc`, `native` (`--deny-warn` enforced on check, test, and release builds)
+- **Compiler**: `moonc v1.0.0-rc3+59b6157b9` (enforced via `tools/check-moonc-version.py`, floor `>= 1.0.0-rc3`)
+- **CLI / Runtime**: Node.js `v24.18.0`, Python `3.13.9` (NumPy + SciPy offline oracle), MSVC / GCC native toolchain
+- **Targets verified**: `js`, `wasm-gc`, `native` (`--deny-warn` enforced on check, debug test, `--release` test, and release builds)
 
-## 2. MoonBit Test Suite (3 Backends, `--deny-warn`)
+## 2. MoonBit Test Suite (3 Backends × Debug & `--release`, `--deny-warn`)
 
-All **48** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` (with zero `unwrap()` calls and zero silent `Err(_) => ()` error-swallowing arms across library source files):
+All **48** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` in both debug and `--release` modes (with zero `unwrap()`, zero `panic()`, zero `abort()`, zero `Err(_) => ()`, and zero `_ => ()` across all non-test `.mbt` source files, including library, `cmd/*`, and `examples/public_consumer/`):
 
 | Test File | Count | Scope Covered |
 |---|---|---|
@@ -21,7 +21,7 @@ All **48** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` (
 | `ibis_conformance_test.mbt` | 4 | Core `Model_type` categories + `NA` corner fallback, split-rail `[Pullup/Pulldown/Clamp Reference]` offsets, clamp sign-inversion / zero-crossing / vacuous empty file fail-closed audits, Bergeron ringback violation & invalid parameter guards |
 | `ibis_boundaries_test.mbt` | 24 | UTF-16 LE/BE BOM + CRLF/CR & malformed encoding rejections, extreme `f..T` 0-ULP SI suffix folding, `[Diff Pin]` 4/6-col skew metadata & `NA` output `vdiff`, `[Model Selector]` parse/summary/dangling-ref/empty/collision guards, `[Model Spec]` 14-parameter parse & `MODEL_SPEC_ORDER` audit + Bergeron overshoot spec violation detection, all 15 ANSI/EIA-656 `Model_type` categories, IBIS v4.0+ split `C_comp_*` capacitances, real-world vendor syntax idioms (space-separated params, next-line `[Manufacturer]`/`[File Name]`/`[File Rev]`, lowercase unit words, optional table headers), Open-Drain/Open-Source floating-node Bergeron fail-closed guard, `NaN`/`Inf` solver/Bergeron/diff guards, `[Ramp]` vs V-t slew discrepancy, descending I-V parity, `diff_ibis` regressions, SVG solver-error annotation, full `R_dut`/`C_fixture`/`L_fixture` round-trip |
 | `README.mbt.md` (`mbt check`) | 5 | Executable end-to-end public API documentation tests (incl. `[Model Selector]` & Open-Drain fail-closed guard) |
-| **Total** | **48** | **48 / 48 PASS on `js`, `wasm-gc`, and `native`** |
+| **Total** | **48** | **48 / 48 PASS on `js`, `wasm-gc`, and `native` (debug & `--release`)** |
 
 ## 3. Independent Python 3 + NumPy / SciPy Oracle (`verification/verify_oracle.py`)
 
@@ -39,7 +39,7 @@ All **48** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` (
 ## 4. Packaging, CLI Contracts & Standalone Consumer Gates
 
 - **Mooncakes Package Archive Gate (`moon package --list` + `tools/ci-package.py`)**:
-  - Verifies archive structure (`dimondtree-ibis-0.2.1.zip`), canonical paths, `.moonignore` exclusion of offline Python scripts (`verification/`, `tools/*.py`, `examples/public_consumer/`, `PROPOSAL.md`), zero `_build`/`.git`/credential/`verification` leaks, exact OSI Apache-2.0 `LICENSE` SHA-256, `NOTICE` attribution, and source byte parity.
+  - Verifies archive structure (`dimondtree-ibis-0.2.2.zip`), canonical paths, `.moonignore` exclusion of offline Python scripts (`verification/`, `_build/`, `target/`, `.mooncakes/`, `tools/*.py`, `examples/public_consumer/`, `PROPOSAL.md`), zero `_build`/`.git`/credential/`verification` leaks, exact OSI Apache-2.0 `LICENSE` SHA-256, `NOTICE` attribution, and source byte parity.
   - Proves rejection of all **11 adversarial mutant archives** (`missing-readme`, `altered-license`, `missing-notice`, `credential`, `build-artifact`, `leaked-verification`, `leaked-python`, `unsafe-path`, `missing-parser`, `stale-solver`, `extra-source`).
 - **Node.js CLI Subprocess Contracts (`tools/ci-consumers.py`)**:
   - **32 / 32 PASS** covering `inspect`, `format`, `audit`, `dc-point`, `simulate`, `diff`, `render-svg`, `render-html`, `--stdin` / `-`, UTF-8 BOM + CRLF, UTF-16 LE BOM, invalid UTF-8 exit `2`, `--out --exclusive` atomic publish & collision protection, exit code `3` on audit/diff failures, half-specified/non-positive termination & tolerance rejection (exit `2`), unterminated Open-Drain fail-closed guard (exit `2`), `ddr3_selector.ibs` `[Model Selector]`/`[Model Spec]` inspect/audit/diff, non-ASCII space paths, and cross-CWD execution.
