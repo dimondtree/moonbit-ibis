@@ -89,5 +89,5 @@ MoonBit IBIS（`dimondtree/ibis`）是一个零第三方运行时依赖（仅依
 ## 8. GitHub 仓库、Mooncakes 包与提交记录
 
 - **GitHub 仓库**：`https://github.com/dimondtree/moonbit-ibis`
-- **Mooncakes.io 发布状态**：`dimondtree/ibis` 已上线（`https://mooncakes.io/docs/dimondtree/ibis`，`v0.1.0` / `v0.2.0` 已实发并构建成功，`v0.2.1` 随本次 `.moonignore` 零泄露与许可加固版通过 `moon publish` 同步发布）；本地与 CI 均通过 `moon package --list`、`tools/verify-package.py` 与 `tools/ci-package.py` 11 项对抗变异归档检验。
-- **Git 提交记录与绿灯 CI**：`main` 分支按模块与验证里程碑规范提交 **16 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、11 变异打包门禁、32 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证。
+- **Mooncakes.io 已实发上线**：`dimondtree/ibis@0.2.1` 已正式发布且文档构建成功（`https://mooncakes.io/docs/dimondtree/ibis`，`HTTP 200`，`build_status: success`，支持直接执行 `moon add dimondtree/ibis@0.2.1` 安装；`.moonignore` 已彻底隔离离线 Python 验证脚本、`verification/` 与嵌套示例，`v0.1.0`/`v0.2.0`/`v0.2.1` 发布历史完整留档）；本地与 CI 均通过 `moon package --list`、`tools/verify-package.py` 与 `tools/ci-package.py` 11 项对抗变异归档检验。
+- **Git 提交记录与绿灯 CI**：`main` 分支按模块与验证里程碑规范提交 **17 个清晰原子提交**（无单次巨型转储、无构建产物污染），配套 11 步 GitHub Actions 工作流（`.github/workflows/ci.yml`）覆盖编译器版本下限、格式、冻结 `.mbti`、三后端测试与 Release 构建、11 变异打包门禁、32 项 CLI 契约、独立 `examples/public_consumer` 三后端验证及 SciPy 独立预言机交叉验证，已在 `moonc v1.0.0-rc3` 上全步绿灯通过（GitHub Actions **Run `52668158187`**：`https://github.com/dimondtree/moonbit-ibis/actions/runs/52668158187`）。
