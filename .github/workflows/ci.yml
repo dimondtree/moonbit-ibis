@@ -60,7 +60,7 @@ jobs:
           moon build --target wasm-gc --release --deny-warn
           moon build --target native --release --deny-warn
 
-      - name: Verify Mooncakes package archive and 9 adversarial mutants
+      - name: Verify Mooncakes package archive and 11 adversarial mutants
         run: |
           moon package --list
           python3 tools/ci-package.py

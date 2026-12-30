@@ -28,4 +28,4 @@ Every `.ibs` file shipped in this repository is **Tier 1 — Original Synthetic*
 
 | Tool | Provenance Tier | License | Isolation Boundary |
 |---|---|---|---|
-| `verification/verify_oracle.py` | Tier 1 — Original Verification Script | Apache-2.0 | Uses installed Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) strictly offline as an independent numerical reference oracle during local tests and CI. Never linked into or packaged with `dimondtree/ibis`. |
+| `verification/verify_oracle.py` | Tier 1 — Original Verification Script | Apache-2.0 | Uses installed Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) strictly offline as an independent numerical reference oracle during local tests and CI. Never linked into or packaged with `dimondtree/ibis` (mechanically excluded via `.moonignore` and enforced by `tools/verify-package.py` + `tools/ci-package.py`). |

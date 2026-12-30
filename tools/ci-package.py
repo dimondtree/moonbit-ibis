@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the real Mooncakes archive and assert 9 adversarial mutant archives are rejected."""
+"""Exercise the real Mooncakes archive and assert 11 adversarial mutant archives are rejected."""
 
 from __future__ import annotations
 
@@ -55,7 +55,9 @@ def main() -> int:
         "altered-license": ("stale or altered required file LICENSE", lambda n, d: b"modified license" if n == "LICENSE" else d, None),
         "missing-notice": ("missing required file NOTICE", lambda n, d: None if n == "NOTICE" else d, None),
         "credential": ("credential entry", lambda n, d: d, ("credentials.json", b"secret")),
-        "build-artifact": ("build/cache entry", lambda n, d: d, ("_build/output.js", b"dummy")),
+        "build-artifact": ("build/cache/verification entry", lambda n, d: d, ("_build/output.js", b"dummy")),
+        "leaked-verification": ("build/cache/verification entry", lambda n, d: d, ("verification/verify_oracle.py", b"import scipy")),
+        "leaked-python": ("offline Python script entry", lambda n, d: d, ("tools/ci-package.py", b"print(1)")),
         "unsafe-path": ("unsafe entry name", lambda n, d: d, ("../outside", b"dummy")),
         "missing-parser": ("missing required file parser.mbt", lambda n, d: None if n == "parser.mbt" else d, None),
         "stale-solver": ("stale or altered required file solver.mbt", lambda n, d: b"stale" if n == "solver.mbt" else d, None),

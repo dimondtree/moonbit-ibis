@@ -52,8 +52,10 @@ FORBIDDEN_DIRECTORIES = {
     ".repos",
     "node_modules",
     "__pycache__",
+    "verification",
 }
 FORBIDDEN_FILES = {"credentials.json", ".env", "id_rsa", "id_ed25519"}
+FORBIDDEN_PREFIXES = ("examples/public_consumer/",)
 
 
 def fail(message: str) -> None:
@@ -88,6 +90,8 @@ def local_moonbit_sources() -> set[str]:
         for fname in files:
             path = pathlib.Path(directory) / fname
             rel = path.relative_to(ROOT).as_posix()
+            if any(rel.startswith(p) for p in FORBIDDEN_PREFIXES):
+                continue
             if is_moonbit_source(rel):
                 sources.add(rel)
     return sources
@@ -113,7 +117,11 @@ def verify(archive: pathlib.Path) -> int:
                 ):
                     fail(f"unsafe entry name {name!r}")
                 if any(part.lower() in FORBIDDEN_DIRECTORIES for part in parts):
-                    fail(f"build/cache entry {name!r}")
+                    fail(f"build/cache/verification entry {name!r}")
+                if any(name.startswith(p) for p in FORBIDDEN_PREFIXES):
+                    fail(f"excluded consumer entry {name!r}")
+                if name.lower().endswith(".py"):
+                    fail(f"offline Python script entry {name!r}")
                 if parts[-1].lower() in FORBIDDEN_FILES:
                     fail(f"credential entry {name!r}")
                 if stat.S_ISLNK(info.external_attr >> 16):

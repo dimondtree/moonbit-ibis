@@ -32,5 +32,11 @@ algorithms:
 4. Offline Verification Tools:
    `verification/verify_oracle.py` uses Python 3, NumPy, and SciPy strictly as
    an offline verification oracle during development and CI. No Python, NumPy,
-   SciPy, or C code is linked into or distributed as part of the MoonBit
-   runtime package.
+   SciPy, or C code is linked into or distributed as part of the published
+   MoonBit package archive (mechanically enforced via `.moonignore` and
+   `tools/verify-package.py`).
+
+5. Trademark & Non-Affiliation Notice:
+   IBIS and IBISCHK are names/programs of the IBIS Open Forum. This independent,
+   clean-room open-source library is not affiliated with, sponsored by, or
+   officially certified by the IBIS Open Forum.

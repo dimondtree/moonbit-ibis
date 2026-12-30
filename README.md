@@ -7,7 +7,7 @@ Clean-room, zero-FFI pure MoonBit 1.0 implementation of the **ANSI/EIA-656 IBIS 
 - **Fail-closed engineering**: line-numbered syntax diagnostics, strict UTF-8 & UTF-16 LE/BE BOM decoding, zero-allocation UTF-16 hot-path lexing, 0-ULP decimal-exponent SI suffix folding (`T, G, M, k, m, u, n, p, f`), exact ANSI/EIA-656 VCC-relative `[Pullup]`/`[POWER Clamp]` coordinate sign convention ($V_{\text{table}} = V_{\text{ref}} - V_{\text{out}}$), fail-closed Open-Drain/Open-Source floating-node guards, and anti-vacuous audit certificates.
 - **Independent SciPy oracle verification**: cross-checked against Python 3 + NumPy + SciPy (`scipy.optimize.brentq`, `scipy.interpolate.interp1d`) to `<= 1.51e-13 V` across 30 DC operating points, 78 V-t endpoints, and 342 nonlinear Bergeron wave-bounce steps across all 7 fixtures.
 
-> **Published on mooncakes.io**: `dimondtree/ibis@0.2.0` is live at [mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) (`build_status: success`) — install via `moon add dimondtree/ibis@0.2.0` (verified green on GitHub Actions CI [Run 52330696639](https://github.com/dimondtree/moonbit-ibis/actions/runs/52330696639)).
+> **Published on mooncakes.io**: `dimondtree/ibis` is live at [mooncakes.io/docs/dimondtree/ibis](https://mooncakes.io/docs/dimondtree/ibis) (`v0.2.1` hardening release preparing for `moon publish` after `v0.2.0` live release).
 
 ---
 

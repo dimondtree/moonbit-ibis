@@ -1,6 +1,6 @@
 # MoonBit IBIS Validation & Verification Report (`VALIDATION.md`)
 
-This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `dimondtree/ibis@0.2.0`.
+This document records the measured verification, independent SciPy oracle accuracy, cross-backend parity, packaging integrity, CLI contract coverage, and release performance for `dimondtree/ibis@0.2.1`.
 
 ## 1. Toolchain & Build Environment
 
@@ -39,8 +39,8 @@ All **48** MoonBit tests pass identically across `js`, `wasm-gc`, and `native` (
 ## 4. Packaging, CLI Contracts & Standalone Consumer Gates
 
 - **Mooncakes Package Archive Gate (`moon package --list` + `tools/ci-package.py`)**:
-  - Verifies archive structure (`dimondtree-ibis-0.2.0.zip`), canonical paths, zero `_build`/`.git`/credential leaks, exact OSI Apache-2.0 `LICENSE` SHA-256, `NOTICE` attribution, and source byte parity.
-  - Proves rejection of all **9 adversarial mutant archives** (`missing-readme`, `altered-license`, `missing-notice`, `credential`, `build-artifact`, `unsafe-path`, `missing-parser`, `stale-solver`, `extra-source`).
+  - Verifies archive structure (`dimondtree-ibis-0.2.1.zip`), canonical paths, `.moonignore` exclusion of offline Python scripts (`verification/`, `tools/*.py`, `examples/public_consumer/`, `PROPOSAL.md`), zero `_build`/`.git`/credential/`verification` leaks, exact OSI Apache-2.0 `LICENSE` SHA-256, `NOTICE` attribution, and source byte parity.
+  - Proves rejection of all **11 adversarial mutant archives** (`missing-readme`, `altered-license`, `missing-notice`, `credential`, `build-artifact`, `leaked-verification`, `leaked-python`, `unsafe-path`, `missing-parser`, `stale-solver`, `extra-source`).
 - **Node.js CLI Subprocess Contracts (`tools/ci-consumers.py`)**:
   - **32 / 32 PASS** covering `inspect`, `format`, `audit`, `dc-point`, `simulate`, `diff`, `render-svg`, `render-html`, `--stdin` / `-`, UTF-8 BOM + CRLF, UTF-16 LE BOM, invalid UTF-8 exit `2`, `--out --exclusive` atomic publish & collision protection, exit code `3` on audit/diff failures, half-specified/non-positive termination & tolerance rejection (exit `2`), unterminated Open-Drain fail-closed guard (exit `2`), `ddr3_selector.ibs` `[Model Selector]`/`[Model Spec]` inspect/audit/diff, non-ASCII space paths, and cross-CWD execution.
 - **Standalone External Public Consumer (`tools/ci-public-consumer.py`)**:
